@@ -301,3 +301,14 @@ export interface HabitLogCreate {
   soreness?: number | null;
   notes?: string | null;
 }
+
+export interface Week {
+  id?: number | null;
+  plan_id: number;
+  phase_id?: number | null;
+  week_number: number;
+  start_date: string;
+  is_recovery?: boolean;
+  target_volume_hours?: number | null;
+  notes?: string | null;
+}

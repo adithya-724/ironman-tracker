@@ -7,17 +7,10 @@ import {
   CheckCircle2,
   XCircle,
   Minus,
+  Loader2,
 } from "lucide-react";
-
-const days = [
-  { day: "Mon", date: "21 Apr", status: "done", sessions: [{ type: "gym", title: "Full Body", done: true }] },
-  { day: "Tue", date: "22 Apr", status: "today", sessions: [{ type: "swim", title: "Technique 35m", done: false }] },
-  { day: "Wed", date: "23 Apr", status: "upcoming", sessions: [{ type: "run", title: "Easy Run 30m", done: false }] },
-  { day: "Thu", date: "24 Apr", status: "upcoming", sessions: [{ type: "bike", title: "Z2 Bike 60m", done: false }] },
-  { day: "Fri", date: "25 Apr", status: "upcoming", sessions: [{ type: "gym", title: "Upper + Core", done: false }] },
-  { day: "Sat", date: "26 Apr", status: "upcoming", sessions: [{ type: "bike", title: "Brick 60+15", done: false }, { type: "run", title: "Transition Run", done: false }] },
-  { day: "Sun", date: "27 Apr", status: "upcoming", sessions: [{ type: "rest", title: "Rest / Active Recovery", done: false }] },
-];
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api/client";
 
 const disciplineMeta: Record<string, { icon: React.ElementType; color: string; label: string }> = {
   swim: { icon: Waves, color: "#00d4ff", label: "Swim" },
@@ -27,34 +20,212 @@ const disciplineMeta: Record<string, { icon: React.ElementType; color: string; l
   rest: { icon: BedDouble, color: "#5a6380", label: "Rest" },
 };
 
+function isoDate(d: Date) {
+  return d.toISOString().split("T")[0];
+}
+
+function weekBounds(date = new Date()) {
+  const day = date.getDay(); // 0 = Sun, 1 = Mon
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(date);
+  mon.setDate(date.getDate() + diffToMon);
+  mon.setHours(0, 0, 0, 0);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  return { mon, sun };
+}
+
+function fmtDate(d: Date) {
+  return `${d.getDate()} ${d.toLocaleDateString("en-US", { month: "short" })}`;
+}
+
+function dayName(i: number) {
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i];
+}
+
+function guessSessionType(title: string): string {
+  const t = title.toLowerCase();
+  if (t.includes("swim")) return "swim";
+  if (t.includes("bike") || t.includes("cycle")) return "bike";
+  if (t.includes("run")) return "run";
+  if (t.includes("gym") || t.includes("strength") || t.includes("body")) return "gym";
+  if (t.includes("rest")) return "rest";
+  return "run";
+}
+
 export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => void }) {
+  const { mon, sun } = weekBounds();
+  const from = isoDate(mon);
+  const to = isoDate(sun);
+
+  const planQ = useQuery({
+    queryKey: ["plan", "active"],
+    queryFn: api.getActivePlan,
+  });
+
+  const weeksQ = useQuery({
+    queryKey: ["plan", planQ.data?.id, "weeks"],
+    queryFn: () => api.listPlanWeeks(planQ.data!.id),
+    enabled: !!planQ.data?.id,
+  });
+
+  const sessionsQ = useQuery({
+    queryKey: ["sessions", "week", from, to],
+    queryFn: () => api.listSessions({ from_date: from, to_date: to }),
+  });
+
+  const activitiesQ = useQuery({
+    queryKey: ["activities", "week", from, to],
+    queryFn: () => api.listActivities({ from_date: from, to_date: to }),
+  });
+
+  const plan = planQ.data;
+  const weeks = weeksQ.data ?? [];
+  const sessions = sessionsQ.data ?? [];
+  const activities = activitiesQ.data ?? [];
+
+  // Find current week
+  const todayStr = isoDate(new Date());
+  const currentWeek = weeks.find((w) => {
+    const start = w.start_date;
+    const end = isoDate(new Date(new Date(w.start_date).getTime() + 6 * 24 * 60 * 60 * 1000));
+    return todayStr >= start && todayStr <= end;
+  });
+
+  const weekNumber = currentWeek?.week_number ?? 1;
+  const totalWeeks = weeks.length || 1;
+  const phaseName = "ACTIVE PLAN";
+
+  // Group sessions by day index (0=Mon)
+  const days: {
+    day: string;
+    date: string;
+    status: string;
+    sessions: { type: string; title: string; done: boolean }[];
+  }[] = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    const ds = isoDate(d);
+    const isToday = ds === todayStr;
+    const daySessions = sessions
+      .filter((s) => s.scheduled_date === ds)
+      .map((s) => {
+        const type = guessSessionType(s.title);
+        const act = activities.find(
+          (a) =>
+            a.planned_session_id === s.id ||
+            (isoDate(new Date(a.start_time)) === ds && a.discipline_id === s.discipline_id),
+        );
+        return { type, title: s.title, done: !!act };
+      });
+    // If no sessions and it's a rest day, show rest
+    if (daySessions.length === 0) {
+      daySessions.push({ type: "rest", title: "Rest / Active Recovery", done: false });
+    }
+    return {
+      day: dayName(i),
+      date: fmtDate(d),
+      status: isToday ? "today" : ds < todayStr ? "past" : "upcoming",
+      sessions: daySessions,
+    };
+  });
+
+  // Volume by discipline
+  const disciplineTotals: Record<string, number> = {};
+  sessions.forEach((s) => {
+    const type = guessSessionType(s.title);
+    const min = s.target_duration_sec ? s.target_duration_sec / 60 : 0;
+    disciplineTotals[type] = (disciplineTotals[type] || 0) + min;
+  });
+  const totalMin = Object.values(disciplineTotals).reduce((a, b) => a + b, 0);
+
+  const volumeCards = [
+    { key: "swim", label: "Swim", color: "#00d4ff" },
+    { key: "bike", label: "Bike", color: "#ffb020" },
+    { key: "run", label: "Run", color: "#ff6b5a" },
+    { key: "gym", label: "Gym", color: "#3cd88a" },
+  ];
+
+  // Compliance: planned vs done per discipline
+  const compliance: Record<string, { planned: number; done: number }> = {};
+  volumeCards.forEach((v) => {
+    compliance[v.key] = { planned: 0, done: 0 };
+  });
+  days.forEach((d) => {
+    d.sessions.forEach((s) => {
+      if (compliance[s.type]) {
+        compliance[s.type].planned += 1;
+        if (s.done) compliance[s.type].done += 1;
+      }
+    });
+  });
+
+  const completedCount = days.reduce((sum, d) => sum + d.sessions.filter((s) => s.done).length, 0);
+  const totalCount = days.reduce((sum, d) => sum + d.sessions.length, 0);
+
+  const isLoading = planQ.isLoading || sessionsQ.isLoading || activitiesQ.isLoading;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-6 h-6 text-cyan animate-spin" />
+      </div>
+    );
+  }
+
+  if (!plan) {
+    return (
+      <div className="space-y-6 max-w-6xl mx-auto">
+        <h1 className="font-heading text-4xl font-bold text-text">Weekly Overview</h1>
+        <div className="rounded-xl border border-line bg-bg-2 p-8 text-center">
+          <p className="text-text-dim">No active plan found. Complete the wizard to generate your plan.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-text-mute text-sm font-mono mb-1">FOUNDATION PHASE</p>
+          <p className="text-text-mute text-sm font-mono mb-1">{phaseName}</p>
           <h1 className="font-heading text-4xl font-bold text-text">Weekly Overview</h1>
-          <p className="text-text-dim mt-1">Week 1 of 28 · Apr 21 – Apr 27</p>
+          <p className="text-text-dim mt-1">
+            Week {weekNumber} of {totalWeeks} · {fmtDate(mon)} – {fmtDate(sun)}
+          </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-3xl font-bold text-cyan">7h 00m</p>
+          <p className="font-mono text-3xl font-bold text-cyan">
+            {Math.floor(totalMin / 60)}h {Math.round(totalMin % 60)}m
+          </p>
           <p className="text-text-mute text-xs font-mono">PLANNED VOLUME</p>
         </div>
       </div>
 
       {/* Volume by discipline */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <VolumeCard label="Swim" value="1h 10m" color="#00d4ff" pct={17} />
-        <VolumeCard label="Bike" value="2h 30m" color="#ffb020" pct={36} />
-        <VolumeCard label="Run" value="1h 15m" color="#ff6b5a" pct={18} />
-        <VolumeCard label="Gym" value="2h 00m" color="#3cd88a" pct={29} />
+        {volumeCards.map((v) => {
+          const min = disciplineTotals[v.key] || 0;
+          const pct = totalMin ? Math.round((min / totalMin) * 100) : 0;
+          return (
+            <VolumeCard
+              key={v.key}
+              label={v.label}
+              value={`${Math.floor(min / 60)}h ${Math.round(min % 60)}m`}
+              color={v.color}
+              pct={pct}
+            />
+          );
+        })}
       </div>
 
       {/* Day grid */}
       <div className="rounded-xl border border-line bg-bg-2 overflow-hidden">
         <div className="px-5 py-3 border-b border-line flex items-center justify-between">
           <h3 className="font-heading font-semibold text-text">Schedule</h3>
-          <span className="text-xs text-text-mute font-mono">1/7 COMPLETE</span>
+          <span className="text-xs text-text-mute font-mono">
+            {completedCount}/{totalCount} COMPLETE
+          </span>
         </div>
         <div className="divide-y divide-line">
           {days.map((d) => {
@@ -68,7 +239,12 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
                 ].join(" ")}
               >
                 <div className="w-14 shrink-0 text-center">
-                  <p className={["font-heading font-bold text-sm", isToday ? "text-cyan" : "text-text"].join(" ")}>
+                  <p
+                    className={[
+                      "font-heading font-bold text-sm",
+                      isToday ? "text-cyan" : "text-text",
+                    ].join(" ")}
+                  >
                     {d.day}
                   </p>
                   <p className="text-[10px] text-text-mute font-mono">{d.date}</p>
@@ -115,14 +291,23 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
         <div className="rounded-xl border border-line bg-bg-2 p-5">
           <h3 className="font-heading font-semibold text-text mb-3">Load Trend</h3>
           <div className="flex items-end gap-1 h-24">
-            {[35, 42, 38, 55, 48, 62, 30].map((h, i) => (
-              <div
-                key={i}
-                className="flex-1 rounded-t-sm bg-cyan/30 hover:bg-cyan transition-colors"
-                style={{ height: `${(h / 70) * 100}%` }}
-                title={`Day ${i + 1}: ${h} TSS`}
-              />
-            ))}
+            {days.map((d, i) => {
+              const dayActs = activities.filter((a) => {
+                const ad = isoDate(new Date(a.start_time));
+                const dd = isoDate(new Date(mon.getTime() + i * 24 * 60 * 60 * 1000));
+                return ad === dd;
+              });
+              const tss = dayActs.reduce((s, a) => s + (a.tss || 0), 0);
+              const h = Math.min(Math.max(tss, 5), 70);
+              return (
+                <div
+                  key={i}
+                  className="flex-1 rounded-t-sm bg-cyan/30 hover:bg-cyan transition-colors"
+                  style={{ height: `${(h / 70) * 100}%` }}
+                  title={`${d.day}: ${Math.round(tss)} TSS`}
+                />
+              );
+            })}
           </div>
           <div className="flex justify-between mt-2 text-[10px] text-text-mute font-mono">
             <span>Mon</span>
@@ -133,8 +318,8 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
         <div className="rounded-xl border border-line bg-bg-2 p-5">
           <h3 className="font-heading font-semibold text-text mb-3">Coach Focus</h3>
           <p className="text-sm text-text-dim leading-relaxed">
-            This week establishes your base. Keep every session conversational. If you can't
-            talk during the run, you're going too hard. Gym sessions should leave you strong,
+            This week establishes your base. Keep every session conversational. If you can&apos;t
+            talk during the run, you&apos;re going too hard. Gym sessions should leave you strong,
             not smashed.
           </p>
         </div>
@@ -142,10 +327,15 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
         <div className="rounded-xl border border-line bg-bg-2 p-5">
           <h3 className="font-heading font-semibold text-text mb-3">Compliance</h3>
           <div className="space-y-2">
-            <ComplianceRow label="Swim" planned={3} done={0} color="#00d4ff" />
-            <ComplianceRow label="Bike" planned={2} done={0} color="#ffb020" />
-            <ComplianceRow label="Run" planned={2} done={0} color="#ff6b5a" />
-            <ComplianceRow label="Gym" planned={2} done={1} color="#3cd88a" />
+            {volumeCards.map((v) => (
+              <ComplianceRow
+                key={v.key}
+                label={v.label}
+                planned={compliance[v.key]?.planned || 0}
+                done={compliance[v.key]?.done || 0}
+                color={v.color}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -202,7 +392,7 @@ function ComplianceRow({
       <div className="w-16 h-1.5 rounded-full bg-bg-3 overflow-hidden">
         <div
           className="h-full rounded-full"
-          style={{ width: `${(done / planned) * 100}%`, backgroundColor: color }}
+          style={{ width: `${planned ? (done / planned) * 100 : 0}%`, backgroundColor: color }}
         />
       </div>
     </div>

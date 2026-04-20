@@ -16,6 +16,7 @@ type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "coach" | "set
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("today");
+  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
   const [designOpen, setDesignOpen] = useState(false);
   const [showWizard, setShowWizard] = useState(!isWizardComplete());
 
@@ -24,9 +25,21 @@ export function App() {
   const renderScreen = () => {
     switch (screen) {
       case "today":
-        return <Today onViewWorkout={() => setScreen("workout")} />;
+        return (
+          <Today
+            onViewWorkout={(sessionId) => {
+              setSelectedSessionId(sessionId);
+              setScreen("workout");
+            }}
+          />
+        );
       case "workout":
-        return <WorkoutDetail onBack={() => setScreen("today")} />;
+        return (
+          <WorkoutDetail
+            sessionId={selectedSessionId}
+            onBack={() => setScreen("today")}
+          />
+        );
       case "weekly":
         return <WeeklyOverview onViewDay={() => setScreen("today")} />;
       case "run":

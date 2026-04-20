@@ -6,8 +6,10 @@ import {
   Trash2,
   AlertTriangle,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { api } from "@/api/client";
 
 type Provider = "anthropic" | "openai" | "openrouter" | "custom";
 
@@ -30,8 +32,20 @@ export function Settings({
   const [apiKey, setApiKey] = useState(savedKey);
   const [keyStatus, setKeyStatus] = useState<"idle" | "saved">("idle");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const currentProvider = providers.find((p) => p.id === provider)!;
+
+  const deleteAll = async () => {
+    setDeleting(true);
+    try {
+      await api.resetAll();
+      localStorage.clear();
+      window.location.reload();
+    } catch {
+      setDeleting(false);
+    }
+  };
 
   const saveKey = () => {
     if (!apiKey.trim()) return;
@@ -166,10 +180,8 @@ export function Settings({
               <span className="font-semibold text-sm">This will delete all local data.</span>
             </div>
             <div className="flex gap-2">
-              <Button variant="danger" size="sm" onClick={() => {
-                localStorage.clear();
-                window.location.reload();
-              }}>
+              <Button variant="danger" size="sm" onClick={deleteAll} disabled={deleting}>
+                {deleting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                 Confirm Delete
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setShowDeleteConfirm(false)}>

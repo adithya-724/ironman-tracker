@@ -9,6 +9,14 @@ from trainpath.models import PlannedSession
 router = APIRouter(tags=["sessions"])
 
 
+@router.get("/sessions/{session_id}")
+def get_session_by_id(session_id: int, session: Session = Depends(get_session)) -> PlannedSession:
+    db_session = session.get(PlannedSession, session_id)
+    if not db_session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return db_session
+
+
 @router.get("/sessions")
 def list_sessions(
     from_date: str | None = None,

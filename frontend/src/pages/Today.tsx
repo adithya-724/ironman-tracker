@@ -33,7 +33,7 @@ function todayStr() {
   return new Date().toISOString().split("T")[0];
 }
 
-export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
+export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) => void }) {
   const [showLogModal, setShowLogModal] = useState(false);
   const queryClient = useQueryClient();
 
@@ -174,7 +174,7 @@ export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
                 </div>
 
                 <div className="flex gap-2 mt-5">
-                  <Button onClick={onViewWorkout}>View Details</Button>
+                  <Button onClick={() => onViewWorkout(todaySession.id)}>View Details</Button>
                   <Button variant="secondary" onClick={() => setShowLogModal(true)}>
                     Log Session
                   </Button>

@@ -10,6 +10,7 @@ import type {
   Plan,
   PlanGenerateRequest,
   PlannedSession,
+  Week,
 } from "./schema";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -59,10 +60,19 @@ export const api = {
 
   // Plans
   getActivePlan: () => request<Plan | null>("/api/v1/plans/active"),
+  listPlanWeeks: (planId: number) => request<Week[]>(`/api/v1/plans/${planId}/weeks`),
+  listPlanSessions: (planId: number, params?: { from_date?: string; to_date?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.from_date) search.set("from_date", params.from_date);
+    if (params?.to_date) search.set("to_date", params.to_date);
+    const qs = search.toString();
+    return request<PlannedSession[]>(`/api/v1/plans/${planId}/sessions${qs ? "?" + qs : ""}`);
+  },
   generatePlan: (data: PlanGenerateRequest) =>
     request<Plan>("/api/v1/plans/generate", { method: "POST", body: JSON.stringify(data) }),
 
   // Sessions
+  getSession: (sessionId: number) => request<PlannedSession>(`/api/v1/sessions/${sessionId}`),
   listSessions: (params?: { from_date?: string; to_date?: string }) => {
     const qs = params
       ? "?" + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as string[][]).toString()
@@ -92,4 +102,7 @@ export const api = {
   },
   upsertHabit: (data: HabitLogCreate) =>
     request<HabitLog>("/api/v1/habits", { method: "POST", body: JSON.stringify(data) }),
+
+  // Reset
+  resetAll: () => request<{ deleted: boolean }>("/api/v1/reset", { method: "POST" }),
 };
