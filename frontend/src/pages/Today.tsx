@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Waves,
   Bike,
@@ -6,73 +8,128 @@ import {
   Timer,
   TrendingUp,
   Flame,
-  CheckCircle2,
   Circle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RingGauge } from "@/components/RingGauge";
+import { api } from "@/api/client";
+import { QuickLogModal } from "@/components/QuickLogModal";
 
-const disciplines = [
-  { name: "Swim", color: "#00d4ff", icon: Waves, current: 400, target: 1900, unit: "m" },
-  { name: "Bike", color: "#ffb020", icon: Bike, current: 0, target: 90, unit: "km" },
-  { name: "Run", color: "#ff6b5a", icon: Footprints, current: 10, target: 21.1, unit: "km" },
-];
+const disciplineColors: Record<string, string> = {
+  Swim: "#00d4ff",
+  Bike: "#ffb020",
+  Run: "#ff6b5a",
+  Gym: "#3cd88a",
+};
 
-const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const weekStatus = [true, true, false, false, false, false, false];
+const disciplineIcons: Record<string, React.ElementType> = {
+  Swim: Waves,
+  Bike: Bike,
+  Run: Footprints,
+  Gym: Dumbbell,
+};
+
+function todayStr() {
+  return new Date().toISOString().split("T")[0];
+}
 
 export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
+  const [showLogModal, setShowLogModal] = useState(false);
+  const queryClient = useQueryClient();
+
+  const eventQ = useQuery({
+    queryKey: ["event", "current"],
+    queryFn: api.getCurrentEvent,
+  });
+
+  const disciplinesQ = useQuery({
+    queryKey: ["disciplines", eventQ.data?.id],
+    queryFn: () => api.listDisciplines(eventQ.data!.id),
+    enabled: !!eventQ.data?.id,
+  });
+
+  const sessionsQ = useQuery({
+    queryKey: ["sessions", "today", todayStr()],
+    queryFn: () => api.listSessions({ from_date: todayStr(), to_date: todayStr() }),
+  });
+
+  const activitiesQ = useQuery({
+    queryKey: ["activities", "today", todayStr()],
+    queryFn: () => api.listActivities({ from_date: todayStr(), to_date: todayStr() }),
+  });
+
+  const event = eventQ.data;
+  const disciplines = disciplinesQ.data ?? [];
+  const sessions = sessionsQ.data ?? [];
+  const activities = activitiesQ.data ?? [];
+
+  const todaySession = sessions[0];
+  const hasLogged = activities.length > 0;
+
+  const daysToRace = event?.event_date
+    ? Math.max(0, Math.ceil((new Date(event.event_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : 0;
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Hero header */}
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-text-mute text-sm font-mono mb-1">IRONMAN 70.3 GOA · 203 DAYS OUT</p>
+          <p className="text-text-mute text-sm font-mono mb-1">
+            {event?.name ? `${event.name.toUpperCase()} · ${daysToRace} DAYS OUT` : "NO ACTIVE EVENT"}
+          </p>
           <h1 className="font-heading text-4xl font-bold text-text">Today</h1>
-          <p className="text-text-dim mt-1">Week 1 · Foundation Phase · Monday</p>
+          <p className="text-text-dim mt-1">
+            {new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+          </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-3xl font-bold text-cyan">6:30</p>
-          <p className="text-text-mute text-xs font-mono">TARGET RACE TIME</p>
+          <p className="font-mono text-3xl font-bold text-cyan">
+            {hasLogged ? `${Math.round(activities.reduce((s, a) => s + a.duration_sec, 0) / 60)}m` : "—"}
+          </p>
+          <p className="text-text-mute text-xs font-mono">
+            {hasLogged ? "LOGGED TODAY" : "NOTHING LOGGED"}
+          </p>
         </div>
       </div>
 
       {/* Discipline rings */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {disciplines.map((d) => (
-          <div
-            key={d.name}
-            className="rounded-xl border border-line bg-bg-2 p-5 flex items-center gap-5"
-          >
-            <RingGauge
-              value={d.current}
-              max={d.target}
-              size={96}
-              stroke={8}
-              color={d.color}
-              label={`${d.current}${d.unit}`}
-              sublabel={`/ ${d.target}${d.unit}`}
-            />
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <d.icon className="w-4 h-4" style={{ color: d.color }} />
-                <span className="font-heading font-semibold text-text">{d.name}</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-bg-3 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{
-                    width: `${Math.min((d.current / d.target) * 100, 100)}%`,
-                    backgroundColor: d.color,
-                  }}
-                />
-              </div>
-              <p className="text-xs text-text-mute mt-2 font-mono">
-                {Math.round((d.current / d.target) * 100)}% of race target
-              </p>
-            </div>
+        {disciplines.length === 0 && (
+          <div className="md:col-span-3 rounded-xl border border-line bg-bg-2 p-5 text-center">
+            <p className="text-text-dim text-sm">Complete the wizard to see your disciplines here.</p>
           </div>
-        ))}
+        )}
+        {disciplines.map((d) => {
+          const color = disciplineColors[d.name] || "#00d4ff";
+          const Icon = disciplineIcons[d.name] || Dumbbell;
+          return (
+            <div
+              key={d.id}
+              className="rounded-xl border border-line bg-bg-2 p-5 flex items-center gap-5"
+            >
+              <RingGauge
+                value={0}
+                max={d.race_target_value}
+                size={96}
+                stroke={8}
+                color={color}
+                label={`0${d.unit === "distance_m" ? "m" : d.unit === "time_s" ? "min" : d.unit}`}
+                sublabel={`/ ${d.race_target_value}${d.unit === "distance_m" ? "m" : d.unit === "time_s" ? "min" : d.unit}`}
+              />
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <Icon className="w-4 h-4" style={{ color }} />
+                  <span className="font-heading font-semibold text-text">{d.name}</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-bg-3 overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-700 bg-cyan" style={{ width: "0%" }} />
+                </div>
+                <p className="text-xs text-text-mute mt-2 font-mono">0% of race target</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Session + stats grid */}
@@ -81,38 +138,57 @@ export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
         <div className="lg:col-span-2 rounded-xl border border-line bg-bg-2 p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-heading font-semibold text-text text-lg">Scheduled Session</h2>
-            <span className="px-2 py-1 rounded-md bg-cyan/10 text-cyan text-xs font-mono font-semibold">
-              UPCOMING
+            <span
+              className={[
+                "px-2 py-1 rounded-md text-xs font-mono font-semibold",
+                hasLogged
+                  ? "bg-success/10 text-success"
+                  : todaySession
+                  ? "bg-cyan/10 text-cyan"
+                  : "bg-text-mute/10 text-text-mute",
+              ].join(" ")}
+            >
+              {hasLogged ? "DONE" : todaySession ? "UPCOMING" : "REST"}
             </span>
           </div>
 
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-bg-3 border border-line flex items-center justify-center">
-              <Dumbbell className="w-6 h-6 text-cyan" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-heading font-semibold text-text text-xl">
-                Full Body — Squats, Deadlift, Push/Pull, Core
-              </h3>
-              <p className="text-text-dim text-sm mt-1">
-                Gym Day A. Focus on form. 4×6-8 reps on compound lifts. Finish with 3×60s plank.
-              </p>
-
-              <div className="flex flex-wrap gap-4 mt-4">
-                <Metric icon={Timer} label="Duration" value="60 min" />
-                <Metric icon={TrendingUp} label="RPE Target" value="6-7" />
-                <Metric icon={Flame} label="Focus" value="Strength base" />
+          {todaySession ? (
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-bg-3 border border-line flex items-center justify-center">
+                <Dumbbell className="w-6 h-6 text-cyan" />
               </div>
+              <div className="flex-1">
+                <h3 className="font-heading font-semibold text-text text-xl">{todaySession.title}</h3>
+                <p className="text-text-dim text-sm mt-1">
+                  {todaySession.description || "No description provided."}
+                </p>
 
-              <div className="flex gap-2 mt-5">
-                <Button onClick={onViewWorkout}>View Details</Button>
-                <Button variant="secondary">Log Session</Button>
-                <Button variant="ghost" size="sm">
-                  Reschedule
-                </Button>
+                <div className="flex flex-wrap gap-4 mt-4">
+                  {todaySession.target_duration_sec && (
+                    <Metric icon={Timer} label="Duration" value={`${Math.round(todaySession.target_duration_sec / 60)} min`} />
+                  )}
+                  {todaySession.target_rpe && (
+                    <Metric icon={TrendingUp} label="RPE Target" value={`${todaySession.target_rpe}`} />
+                  )}
+                  <Metric icon={Flame} label="Focus" value="Execute as planned" />
+                </div>
+
+                <div className="flex gap-2 mt-5">
+                  <Button onClick={onViewWorkout}>View Details</Button>
+                  <Button variant="secondary" onClick={() => setShowLogModal(true)}>
+                    Log Session
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="text-center py-8">
+              <p className="text-text-dim text-sm">No session scheduled for today.</p>
+              <Button variant="secondary" className="mt-3" onClick={() => setShowLogModal(true)}>
+                Log Anyway
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Week strip + stats */}
@@ -120,38 +196,30 @@ export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
           <div className="rounded-xl border border-line bg-bg-2 p-5">
             <h3 className="font-heading font-semibold text-text mb-4">This Week</h3>
             <div className="flex justify-between">
-              {weekDays.map((day, i) => (
-                <div key={day} className="flex flex-col items-center gap-2">
-                  <span className="text-[10px] font-mono text-text-mute uppercase">{day}</span>
-                  {weekStatus[i] ? (
-                    <CheckCircle2 className="w-5 h-5 text-success" />
-                  ) : (
-                    <Circle className="w-5 h-5 text-line" />
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 pt-4 border-t border-line">
-              <div className="flex justify-between text-sm">
-                <span className="text-text-dim">Volume</span>
-                <span className="font-mono text-text">2h 15m / 7h</span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-bg-3 mt-2 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-cyan"
-                  style={{ width: "32%" }}
-                />
-              </div>
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, i) => {
+                const isToday = new Date().getDay() === (i + 1) % 7;
+                return (
+                  <div key={day} className="flex flex-col items-center gap-2">
+                    <span className="text-[10px] font-mono text-text-mute uppercase">{day}</span>
+                    {isToday ? (
+                      <div className="w-5 h-5 rounded-full bg-cyan flex items-center justify-center">
+                        <span className="text-bg text-[10px] font-bold">{new Date().getDate()}</span>
+                      </div>
+                    ) : (
+                      <Circle className="w-5 h-5 text-line" />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <div className="rounded-xl border border-line bg-bg-2 p-5">
             <h3 className="font-heading font-semibold text-text mb-3">Quick Stats</h3>
             <div className="space-y-3">
-              <StatRow label="7-day load" value="245 TSS" trend="+12%" />
-              <StatRow label="CTL (fitness)" value="32" trend="+3" />
-              <StatRow label="ATL (fatigue)" value="48" trend="-5" />
-              <StatRow label="Sleep avg" value="7.2h" trend="+0.3h" />
+              <StatRow label="Sessions today" value={`${activities.length}`} trend="" />
+              <StatRow label="Total time" value={`${Math.round(activities.reduce((s, a) => s + a.duration_sec, 0) / 60)}m`} trend="" />
+              <StatRow label="Avg RPE" value={activities.length ? `${Math.round(activities.reduce((s, a) => s + (a.rpe || 0), 0) / activities.length)}` : "—"} trend="" />
             </div>
           </div>
         </div>
@@ -171,6 +239,16 @@ export function Today({ onViewWorkout }: { onViewWorkout: () => void }) {
           go fast.”
         </p>
       </div>
+
+      {showLogModal && disciplines.length > 0 && (
+        <QuickLogModal
+          disciplines={disciplines}
+          onClose={() => setShowLogModal(false)}
+          onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ["activities"] });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -209,7 +287,7 @@ function StatRow({
       <span className="text-sm text-text-dim">{label}</span>
       <div className="flex items-center gap-2">
         <span className="font-mono text-sm font-semibold text-text">{value}</span>
-        <span className="text-xs font-mono text-success">{trend}</span>
+        {trend && <span className="text-xs font-mono text-success">{trend}</span>}
       </div>
     </div>
   );

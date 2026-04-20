@@ -26,12 +26,25 @@ describe("App", () => {
     localStorage.removeItem("trainpath_wizard");
   });
 
-  it("renders backend status from /health", async () => {
+  it("renders dashboard with Today page", async () => {
+    // Mock /health
     fetchMock.mockResolvedValueOnce(
       new Response(
         JSON.stringify({ status: "ok", version: "0.1.0", timestamp: "2026-04-20T00:00:00Z" }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
+    );
+    // Mock getCurrentEvent → null (no active event yet)
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(null), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    // Mock listSessions
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    // Mock listActivities
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify([]), { status: 200, headers: { "Content-Type": "application/json" } }),
     );
 
     const queryClient = new QueryClient({
@@ -45,8 +58,9 @@ describe("App", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/API:/)).toBeInTheDocument();
-      expect(screen.getByText(/ok/)).toBeInTheDocument();
+      expect(screen.getByText(/Trainpath/)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /Today/ })).toBeInTheDocument();
+      expect(screen.getByText(/NO ACTIVE EVENT/)).toBeInTheDocument();
     });
   });
 });

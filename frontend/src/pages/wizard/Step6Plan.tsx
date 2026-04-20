@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { api } from "@/api/client";
 import type { WizardData } from "@/components/Wizard";
 
 export function Step6Plan({
@@ -12,13 +13,48 @@ export function Step6Plan({
 }) {
   const [generating, setGenerating] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const generate = async () => {
     setGenerating(true);
-    // Mock generation — in v0.5 this calls the backend LLM endpoint
-    await new Promise((r) => setTimeout(r, 1500));
-    setGenerating(false);
-    setDone(true);
+    setError(null);
+    try {
+      // 1. Create event
+      const event = await api.createEvent({
+        name: data.event?.name || "Untitled Event",
+        event_type: data.event?.preset || "custom",
+        event_date: data.event?.date || new Date().toISOString().split("T")[0],
+        location: data.event?.location || undefined,
+      });
+
+      // 2. Create disciplines
+      const disciplineMap: Record<string, number> = {};
+      for (const disc of data.disciplines || []) {
+        const created = await api.createDiscipline(event.id, {
+          name: disc.name,
+          unit: disc.unit === "reps" ? "reps" : disc.unit === "min" ? "time_s" : "distance_m",
+          race_target_value: parseFloat(disc.target) || 0,
+          is_priority: disc.priority,
+          order: 0,
+        });
+        disciplineMap[disc.name] = created.id;
+      }
+
+      // 3. Generate plan
+      await api.generatePlan({
+        event_id: event.id,
+        constraints: data.constraints || {},
+      });
+
+      // 4. Store event id locally for dashboard reference
+      localStorage.setItem("trainpath_event_id", String(event.id));
+
+      setDone(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to generate plan");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   if (done) {
@@ -30,10 +66,6 @@ export function Step6Plan({
           Your {data.event?.name ?? "event"} plan is ready. Foundation → Build → Peak → Taper.
         </p>
         <div className="rounded-lg border border-line bg-bg p-4 text-left space-y-2">
-          <div className="flex justify-between text-sm">
-            <span className="text-text-dim">Total weeks</span>
-            <span className="font-mono text-text">28</span>
-          </div>
           <div className="flex justify-between text-sm">
             <span className="text-text-dim">Source</span>
             <span className="font-mono text-cyan">
@@ -75,6 +107,13 @@ export function Step6Plan({
           <span className="font-mono text-text">{data.constraints?.hoursPerWeek}h</span>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-danger/50 bg-danger/10 p-3 flex items-center gap-2 text-danger text-sm">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <Button onClick={generate} disabled={generating} className="w-full">
         {generating && <Loader2 className="w-4 h-4 animate-spin mr-2" />}

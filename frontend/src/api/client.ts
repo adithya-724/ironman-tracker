@@ -1,4 +1,16 @@
-import type { paths } from "./schema";
+import type {
+  Activity,
+  ActivityCreate,
+  Discipline,
+  DisciplineCreate,
+  Event,
+  EventCreate,
+  HabitLog,
+  HabitLogCreate,
+  Plan,
+  PlanGenerateRequest,
+  PlannedSession,
+} from "./schema";
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -27,8 +39,57 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-type HealthResponse = paths["/api/v1/health"]["get"]["responses"][200]["content"]["application/json"];
-
 export const api = {
-  health: (): Promise<HealthResponse> => request<HealthResponse>("/api/v1/health"),
+  health: () =>
+    request<{ status: "ok"; version: string; timestamp: string }>("/api/v1/health"),
+
+  // Events
+  getCurrentEvent: () => request<Event | null>("/api/v1/events/current"),
+  createEvent: (data: EventCreate) =>
+    request<Event>("/api/v1/events", { method: "POST", body: JSON.stringify(data) }),
+
+  // Disciplines
+  listDisciplines: (eventId: number) =>
+    request<Discipline[]>(`/api/v1/events/${eventId}/disciplines`),
+  createDiscipline: (eventId: number, data: DisciplineCreate) =>
+    request<Discipline>(`/api/v1/events/${eventId}/disciplines`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  // Plans
+  getActivePlan: () => request<Plan | null>("/api/v1/plans/active"),
+  generatePlan: (data: PlanGenerateRequest) =>
+    request<Plan>("/api/v1/plans/generate", { method: "POST", body: JSON.stringify(data) }),
+
+  // Sessions
+  listSessions: (params?: { from_date?: string; to_date?: string }) => {
+    const qs = params
+      ? "?" + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as string[][]).toString()
+      : "";
+    return request<PlannedSession[]>(`/api/v1/sessions${qs}`);
+  },
+
+  // Activities
+  listActivities: (params?: { from_date?: string; to_date?: string; discipline_id?: number }) => {
+    const search = new URLSearchParams();
+    if (params?.from_date) search.set("from_date", params.from_date);
+    if (params?.to_date) search.set("to_date", params.to_date);
+    if (params?.discipline_id) search.set("discipline_id", String(params.discipline_id));
+    const qs = search.toString();
+    return request<Activity[]>(`/api/v1/activities${qs ? "?" + qs : ""}`);
+  },
+  createActivity: (data: ActivityCreate) =>
+    request<Activity>("/api/v1/activities", { method: "POST", body: JSON.stringify(data) }),
+
+  // Habits
+  listHabits: (params?: { from_date?: string; to_date?: string }) => {
+    const search = new URLSearchParams();
+    if (params?.from_date) search.set("from_date", params.from_date);
+    if (params?.to_date) search.set("to_date", params.to_date);
+    const qs = search.toString();
+    return request<HabitLog[]>(`/api/v1/habits${qs ? "?" + qs : ""}`);
+  },
+  upsertHabit: (data: HabitLogCreate) =>
+    request<HabitLog>("/api/v1/habits", { method: "POST", body: JSON.stringify(data) }),
 };
