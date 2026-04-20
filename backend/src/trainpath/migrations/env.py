@@ -12,6 +12,9 @@ from sqlmodel import SQLModel
 
 from trainpath.config import get_settings
 
+# Import all models so SQLModel.metadata knows about them
+import trainpath.models  # noqa: F401
+
 config = context.config
 
 if config.config_file_name is not None:
