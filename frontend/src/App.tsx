@@ -3,16 +3,20 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Sidebar } from "@/components/Sidebar";
 import { DesignSystemPanel } from "@/components/DesignSystemPanel";
+import { Wizard, isWizardComplete } from "@/components/Wizard";
 import { Today } from "@/pages/Today";
 import { WorkoutDetail } from "@/pages/WorkoutDetail";
 import { WeeklyOverview } from "@/pages/WeeklyOverview";
 import { RunDeepDive } from "@/pages/RunDeepDive";
+import { Habits } from "@/pages/Habits";
+import { Settings } from "@/pages/Settings";
 
-type Screen = "today" | "workout" | "weekly" | "run";
+type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "settings";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("today");
   const [designOpen, setDesignOpen] = useState(false);
+  const [showWizard, setShowWizard] = useState(!isWizardComplete());
 
   const health = useQuery({ queryKey: ["health"], queryFn: api.health });
 
@@ -26,10 +30,25 @@ export function App() {
         return <WeeklyOverview onViewDay={() => setScreen("today")} />;
       case "run":
         return <RunDeepDive />;
+      case "habits":
+        return <Habits />;
+      case "settings":
+        return (
+          <Settings
+            onResetWizard={() => {
+              localStorage.removeItem("trainpath_wizard");
+              setShowWizard(true);
+            }}
+          />
+        );
       default:
         return <Today onViewWorkout={() => setScreen("workout")} />;
     }
   };
+
+  if (showWizard) {
+    return <Wizard onComplete={() => setShowWizard(false)} />;
+  }
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-bg">

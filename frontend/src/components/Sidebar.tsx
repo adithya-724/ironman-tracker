@@ -3,16 +3,18 @@ import {
   Dumbbell,
   CalendarDays,
   Footprints,
+  Heart,
   Settings,
 } from "lucide-react";
 
-type Screen = "today" | "workout" | "weekly" | "run";
+type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "settings";
 
 const items: { id: Screen; label: string; icon: React.ElementType }[] = [
   { id: "today", label: "Today", icon: LayoutDashboard },
   { id: "workout", label: "Workout", icon: Dumbbell },
   { id: "weekly", label: "Weekly", icon: CalendarDays },
   { id: "run", label: "Run", icon: Footprints },
+  { id: "habits", label: "Habits", icon: Heart },
 ];
 
 export function Sidebar({
@@ -58,7 +60,15 @@ export function Sidebar({
       </nav>
 
       <div className="p-2 border-t border-line">
-        <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-text-dim hover:text-text hover:bg-bg-3/50 transition-colors cursor-pointer">
+        <button
+          onClick={() => onNavigate("settings")}
+          className={[
+            "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer",
+            active === "settings"
+              ? "bg-bg-3 text-cyan border border-line"
+              : "text-text-dim hover:text-text hover:bg-bg-3/50",
+          ].join(" ")}
+        >
           <Settings className="w-5 h-5 shrink-0" />
           <span className="hidden lg:block">Settings</span>
         </button>

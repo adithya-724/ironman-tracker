@@ -8,10 +8,22 @@ describe("App", () => {
 
   beforeEach(() => {
     global.fetch = fetchMock as unknown as typeof fetch;
+    // Pre-complete the wizard so dashboard renders
+    localStorage.setItem(
+      "trainpath_wizard",
+      JSON.stringify({
+        event: { preset: "ironman_70.3", name: "Test Event", date: "2026-11-09", location: "" },
+        disciplines: [{ name: "Run", unit: "km", target: "21.1", priority: true }],
+        baseline: { Run: "10km comfortable" },
+        constraints: { hoursPerWeek: "7", restDay: "Sunday", access: "", injuries: "" },
+        hasKey: false,
+      }),
+    );
   });
 
   afterEach(() => {
     fetchMock.mockReset();
+    localStorage.removeItem("trainpath_wizard");
   });
 
   it("renders backend status from /health", async () => {
