@@ -9,23 +9,37 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+type Provider = "anthropic" | "openai" | "openrouter" | "custom";
+
+const providers: { id: Provider; name: string; placeholder: string; prefix: string }[] = [
+  { id: "anthropic", name: "Anthropic", placeholder: "sk-ant-api03-...", prefix: "sk-ant" },
+  { id: "openai", name: "OpenAI", placeholder: "sk-...", prefix: "sk-" },
+  { id: "openrouter", name: "OpenRouter", placeholder: "sk-or-...", prefix: "sk-or" },
+  { id: "custom", name: "Custom / Local", placeholder: "http://localhost:11434", prefix: "" },
+];
+
 export function Settings({
   onResetWizard,
 }: {
   onResetWizard: () => void;
 }) {
-  const [apiKey, setApiKey] = useState("");
+  const savedProvider = (localStorage.getItem("trainpath_llm_provider") as Provider) || "anthropic";
+  const savedKey = localStorage.getItem("trainpath_llm_key") || "";
+
+  const [provider, setProvider] = useState<Provider>(savedProvider);
+  const [apiKey, setApiKey] = useState(savedKey);
   const [keyStatus, setKeyStatus] = useState<"idle" | "saved">("idle");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  const currentProvider = providers.find((p) => p.id === provider)!;
+
   const saveKey = () => {
     if (!apiKey.trim()) return;
-    localStorage.setItem("trainpath_anthropic_key", apiKey);
+    localStorage.setItem("trainpath_llm_provider", provider);
+    localStorage.setItem("trainpath_llm_key", apiKey);
     setKeyStatus("saved");
     setTimeout(() => setKeyStatus("idle"), 2000);
   };
-
-  const hasKey = !!localStorage.getItem("trainpath_anthropic_key");
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
@@ -34,7 +48,7 @@ export function Settings({
         <p className="text-text-dim mt-1">Configure integrations, keys, and data.</p>
       </div>
 
-      {/* API Keys */}
+      {/* AI Provider */}
       <div className="rounded-xl border border-line bg-bg-2 p-5">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 rounded-lg bg-cyan/20 flex items-center justify-center">
@@ -45,14 +59,37 @@ export function Settings({
 
         <div className="space-y-3">
           <div>
+            <label className="text-xs text-text-mute font-mono uppercase block mb-1">Provider</label>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+              {providers.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    setProvider(p.id);
+                    setKeyStatus("idle");
+                  }}
+                  className={[
+                    "px-3 py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer",
+                    provider === p.id
+                      ? "bg-cyan/10 text-cyan border-cyan"
+                      : "bg-bg-3 text-text-dim border-line hover:text-text",
+                  ].join(" ")}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <label className="text-xs text-text-mute font-mono uppercase block mb-1">
-              Anthropic API Key
+              {provider === "custom" ? "Base URL" : "API Key"}
             </label>
             <div className="flex gap-2">
               <input
-                type="password"
+                type={provider === "custom" ? "url" : "password"}
                 className="flex-1 bg-bg-3 border border-line rounded-lg px-3 py-2 text-sm text-text placeholder:text-text-mute focus:outline-none focus:border-cyan"
-                placeholder={hasKey ? "••••••••••••••••••••" : "sk-ant-api03-..."}
+                placeholder={currentProvider.placeholder}
                 value={apiKey}
                 onChange={(e) => {
                   setApiKey(e.target.value);
@@ -72,7 +109,8 @@ export function Settings({
           </div>
           <p className="text-xs text-text-mute">
             Required for LLM plan generation and weekly coach reports. Without a key, the app
-            uses template-based plans only.
+            uses template-based plans only. Supports Anthropic, OpenAI, OpenRouter, or any
+            OpenAI-compatible endpoint.
           </p>
         </div>
       </div>
@@ -94,7 +132,7 @@ export function Settings({
         </Button>
       </div>
 
-      {/* Event */}
+      {/* Event & Plan */}
       <div className="rounded-xl border border-line bg-bg-2 p-5">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 rounded-lg bg-coral/20 flex items-center justify-center">

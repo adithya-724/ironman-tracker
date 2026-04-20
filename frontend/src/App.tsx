@@ -9,9 +9,10 @@ import { WorkoutDetail } from "@/pages/WorkoutDetail";
 import { WeeklyOverview } from "@/pages/WeeklyOverview";
 import { RunDeepDive } from "@/pages/RunDeepDive";
 import { Habits } from "@/pages/Habits";
+import { AICoach } from "@/pages/AICoach";
 import { Settings } from "@/pages/Settings";
 
-type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "settings";
+type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "coach" | "settings";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("today");
@@ -32,6 +33,8 @@ export function App() {
         return <RunDeepDive />;
       case "habits":
         return <Habits />;
+      case "coach":
+        return <AICoach />;
       case "settings":
         return (
           <Settings

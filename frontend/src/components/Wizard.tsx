@@ -28,6 +28,7 @@ export type WizardData = {
     injuries: string;
   };
   llmKey?: string;
+  llmProvider?: "anthropic" | "openai" | "openrouter" | "custom";
   hasKey: boolean;
 };
 

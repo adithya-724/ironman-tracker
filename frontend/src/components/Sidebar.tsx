@@ -4,10 +4,11 @@ import {
   CalendarDays,
   Footprints,
   Heart,
+  Sparkles,
   Settings,
 } from "lucide-react";
 
-type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "settings";
+type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "coach" | "settings";
 
 const items: { id: Screen; label: string; icon: React.ElementType }[] = [
   { id: "today", label: "Today", icon: LayoutDashboard },
@@ -15,6 +16,7 @@ const items: { id: Screen; label: string; icon: React.ElementType }[] = [
   { id: "weekly", label: "Weekly", icon: CalendarDays },
   { id: "run", label: "Run", icon: Footprints },
   { id: "habits", label: "Habits", icon: Heart },
+  { id: "coach", label: "AI Coach", icon: Sparkles },
 ];
 
 export function Sidebar({
