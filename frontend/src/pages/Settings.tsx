@@ -31,9 +31,10 @@ export function Settings({
   const queryClient = useQueryClient();
   const savedProvider = (localStorage.getItem("trainpath_llm_provider") as Provider) || "anthropic";
   const savedKey = localStorage.getItem("trainpath_llm_key") || "";
+  const savedBaseUrl = localStorage.getItem("trainpath_llm_base_url") || "";
 
   const [provider, setProvider] = useState<Provider>(savedProvider);
-  const [apiKey, setApiKey] = useState(savedKey);
+  const [apiKey, setApiKey] = useState(savedKey || savedBaseUrl);
   const [keyStatus, setKeyStatus] = useState<"idle" | "saved">("idle");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -63,10 +64,12 @@ export function Settings({
       if (!event) throw new Error("No active event");
       const provider = localStorage.getItem("trainpath_llm_provider");
       const apiKey = localStorage.getItem("trainpath_llm_key");
+      const baseUrl = localStorage.getItem("trainpath_llm_base_url");
       return api.generatePlan({
         event_id: event.id,
         provider: provider || null,
         api_key: apiKey || null,
+        base_url: baseUrl || null,
       });
     },
     onSuccess: () => {
@@ -98,7 +101,13 @@ export function Settings({
   const saveKey = () => {
     if (!apiKey.trim()) return;
     localStorage.setItem("trainpath_llm_provider", provider);
-    localStorage.setItem("trainpath_llm_key", apiKey);
+    if (provider === "custom") {
+      localStorage.setItem("trainpath_llm_base_url", apiKey);
+      localStorage.removeItem("trainpath_llm_key");
+    } else {
+      localStorage.setItem("trainpath_llm_key", apiKey);
+      localStorage.removeItem("trainpath_llm_base_url");
+    }
     setKeyStatus("saved");
     setTimeout(() => setKeyStatus("idle"), 2000);
   };

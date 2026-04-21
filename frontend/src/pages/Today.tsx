@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { RingGauge } from "@/components/RingGauge";
 import { api } from "@/api/client";
 import { QuickLogModal } from "@/components/QuickLogModal";
+import { formatLocalDate } from "@/lib/utils";
 
 const disciplineColors: Record<string, string> = {
   Swim: "#00d4ff",
@@ -33,11 +34,11 @@ const disciplineIcons: Record<string, React.ElementType> = {
 };
 
 function todayStr() {
-  return new Date().toISOString().split("T")[0];
+  return formatLocalDate(new Date());
 }
 
 function isoDate(d: Date) {
-  return d.toISOString().split("T")[0];
+  return formatLocalDate(d);
 }
 
 function fmtDuration(sec: number) {

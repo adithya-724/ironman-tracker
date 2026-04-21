@@ -37,6 +37,14 @@ export function Step5LLMKey({
         : key.length > 10;
     if (isValid) {
       setStatus("valid");
+      if (provider === "custom") {
+        localStorage.setItem("trainpath_llm_base_url", key);
+        localStorage.removeItem("trainpath_llm_key");
+      } else {
+        localStorage.setItem("trainpath_llm_key", key);
+        localStorage.removeItem("trainpath_llm_base_url");
+      }
+      localStorage.setItem("trainpath_llm_provider", provider);
       update({ llmKey: key, llmProvider: provider, hasKey: true });
     } else {
       setStatus("invalid");

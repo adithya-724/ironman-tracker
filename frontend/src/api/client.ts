@@ -1,6 +1,9 @@
 import type {
   Activity,
   ActivityCreate,
+  CoachChatRequest,
+  CoachChatResponse,
+  CoachMessage,
   Discipline,
   DisciplineCreate,
   Event,
@@ -70,6 +73,16 @@ export const api = {
   },
   generatePlan: (data: PlanGenerateRequest) =>
     request<Plan>("/api/v1/plans/generate", { method: "POST", body: JSON.stringify(data) }),
+
+  // Coach
+  coachChat: (data: CoachChatRequest) =>
+    request<CoachChatResponse>("/api/v1/coach/chat", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  getCoachMessages: (eventId: number) =>
+    request<CoachMessage[]>(`/api/v1/coach/messages?event_id=${eventId}`),
 
   // Sessions
   getSession: (sessionId: number) => request<PlannedSession>(`/api/v1/sessions/${sessionId}`),

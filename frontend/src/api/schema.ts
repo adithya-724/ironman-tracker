@@ -237,6 +237,7 @@ export interface PlanGenerateRequest {
   constraints?: Record<string, unknown>;
   provider?: string | null;
   api_key?: string | null;
+  base_url?: string | null;
 }
 
 export interface PlannedSession {
@@ -313,4 +314,24 @@ export interface Week {
   is_recovery?: boolean;
   target_volume_hours?: number | null;
   notes?: string | null;
+}
+
+export interface CoachMessage {
+  id: number;
+  event_id: number;
+  role: "user" | "coach";
+  content: string;
+  created_at: string;
+}
+
+export interface CoachChatRequest {
+  event_id: number;
+  message: string;
+  provider: string | null;
+  api_key: string | null;
+  base_url: string | null;
+}
+
+export interface CoachChatResponse {
+  reply: string;
 }

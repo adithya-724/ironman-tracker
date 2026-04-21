@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Flame,
@@ -15,7 +15,13 @@ import { api } from "@/api/client";
 
 export function HabitsTracker() {
   const queryClient = useQueryClient();
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  });
 
   const logQ = useQuery({
     queryKey: ["habits", date],
@@ -32,7 +38,7 @@ export function HabitsTracker() {
   const [notes, setNotes] = useState(log?.notes ?? "");
 
   // Sync local state when query data arrives
-  useState(() => {
+  useEffect(() => {
     if (logQ.data) {
       const l = logQ.data[0];
       setSmokeFree(l?.smoke_free ?? null);
@@ -41,8 +47,15 @@ export function HabitsTracker() {
       setMood(l?.mood ?? null);
       setSoreness(l?.soreness ?? null);
       setNotes(l?.notes ?? "");
+    } else {
+      setSmokeFree(null);
+      setSleep("");
+      setWeight("");
+      setMood(null);
+      setSoreness(null);
+      setNotes("");
     }
-  });
+  }, [logQ.data]);
 
   const saveMut = useMutation({
     mutationFn: () =>

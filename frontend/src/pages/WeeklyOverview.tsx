@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { formatLocalDate } from "@/lib/utils";
 
 const disciplineMeta: Record<string, { icon: React.ElementType; color: string; label: string }> = {
   swim: { icon: Waves, color: "#00d4ff", label: "Swim" },
@@ -21,7 +22,7 @@ const disciplineMeta: Record<string, { icon: React.ElementType; color: string; l
 };
 
 function isoDate(d: Date) {
-  return d.toISOString().split("T")[0];
+  return formatLocalDate(d);
 }
 
 function weekBounds(date = new Date()) {

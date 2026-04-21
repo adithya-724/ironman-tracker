@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
+import { formatLocalDate } from "@/lib/utils";
 import type { WizardData } from "@/components/Wizard";
 
 export function Step6Plan({
@@ -35,7 +36,7 @@ export function Step6Plan({
       const event = await api.createEvent({
         name: data.event?.name || "Untitled Event",
         event_type: presetToType[data.event?.preset || "custom"] || "custom",
-        event_date: data.event?.date || new Date().toISOString().split("T")[0],
+        event_date: data.event?.date || formatLocalDate(new Date()),
         location: data.event?.location || undefined,
       });
 
@@ -55,11 +56,13 @@ export function Step6Plan({
       // 3. Generate plan (LLM if key available, else template)
       const provider = localStorage.getItem("trainpath_llm_provider");
       const apiKey = localStorage.getItem("trainpath_llm_key");
+      const baseUrl = localStorage.getItem("trainpath_llm_base_url");
       await api.generatePlan({
         event_id: event.id,
         constraints: data.constraints || {},
         provider: provider || null,
         api_key: apiKey || null,
+        base_url: baseUrl || null,
       });
 
       // 4. Store event id locally for dashboard reference

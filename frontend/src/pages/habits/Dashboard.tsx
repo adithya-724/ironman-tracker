@@ -23,6 +23,7 @@ import {
 } from "recharts";
 import { api } from "@/api/client";
 import type { HabitLog } from "@/api/schema";
+import { formatLocalDate } from "@/lib/utils";
 
 function fmtDateShort(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -31,7 +32,7 @@ function fmtDateShort(iso: string) {
 function daysAgo(n: number) {
   const d = new Date();
   d.setDate(d.getDate() - n);
-  return d.toISOString().split("T")[0];
+  return formatLocalDate(d);
 }
 
 function rollingAvg(data: (number | null)[], window: number) {
