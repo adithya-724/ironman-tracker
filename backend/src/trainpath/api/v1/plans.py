@@ -6,6 +6,8 @@ from sqlmodel import Session, select
 
 from trainpath.db import get_session
 from trainpath.models import Plan, Week, PlannedSession
+from trainpath.services.llm_client import generate_plan_with_llm
+from trainpath.services.llm_plan_parser import create_plan_from_llm_json
 from trainpath.services.plan_generator import generate_plan
 
 router = APIRouter(tags=["plans"])
@@ -14,6 +16,8 @@ router = APIRouter(tags=["plans"])
 class PlanGenerateRequest(BaseModel):
     event_id: int
     constraints: dict | None = None
+    provider: str | None = None
+    api_key: str | None = None
 
 
 @router.get("/plans/active")
@@ -42,6 +46,28 @@ def generate_plan_endpoint(
         plan.is_active = False
         session.add(plan)
     session.commit()
+
+    # Try LLM if provider and key are provided
+    if data.provider and data.api_key:
+        try:
+            llm_data = generate_plan_with_llm(
+                provider=data.provider,
+                api_key=data.api_key,
+                event=event,
+                disciplines=disciplines,
+                constraints=data.constraints,
+            )
+            return create_plan_from_llm_json(
+                session=session,
+                event=event,
+                disciplines=disciplines,
+                llm_data=llm_data,
+                raw_response=llm_data.get("_raw", ""),
+                provider=data.provider,
+            )
+        except Exception:
+            # Fallback to template on any LLM failure
+            pass
 
     plan = generate_plan(session, event, disciplines, data.constraints or {})
     return plan

@@ -8,11 +8,12 @@ import { Today } from "@/pages/Today";
 import { WorkoutDetail } from "@/pages/WorkoutDetail";
 import { WeeklyOverview } from "@/pages/WeeklyOverview";
 import { Disciplines } from "@/pages/Disciplines";
-import { Habits } from "@/pages/Habits";
+import { HabitsTracker } from "@/pages/habits/Tracker";
+import { HabitsDashboard } from "@/pages/habits/Dashboard";
 import { AICoach } from "@/pages/AICoach";
 import { Settings } from "@/pages/Settings";
 
-type Screen = "today" | "weekly" | "disciplines" | "habits" | "coach" | "settings";
+type Screen = "today" | "weekly" | "disciplines" | "habits_tracker" | "habits_dashboard" | "coach" | "settings";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("today");
@@ -43,8 +44,10 @@ export function App() {
         );
       case "disciplines":
         return <Disciplines onViewWorkout={handleViewWorkout} />;
-      case "habits":
-        return <Habits />;
+      case "habits_tracker":
+        return <HabitsTracker />;
+      case "habits_dashboard":
+        return <HabitsDashboard />;
       case "coach":
         return <AICoach />;
       case "settings":
