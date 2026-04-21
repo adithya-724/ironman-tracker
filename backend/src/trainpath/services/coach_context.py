@@ -114,6 +114,14 @@ def _athlete_snapshot(session: Session, event_id: int) -> str:
     return "\n".join(lines)
 
 
+_FORMATTING_REMINDER = """\
+Output formatting reminder:
+- Use markdown: **bold headers**, bullet lists, emojis for disciplines
+- Group sessions by day or discipline, never as a plain numbered wall of text
+- Keep bullets scannable: one idea per bullet, 2-3 sentences max
+- End with a **Bottom line** or **Action** bullet when giving direction"""
+
+
 def build_system_prompt(session: Session, event_id: int) -> str:
     soul = load_soul()
     memory = load_memory(session, event_id)
@@ -124,6 +132,7 @@ def build_system_prompt(session: Session, event_id: int) -> str:
         parts.append(f"\n[ATHLETE MEMORY]\n{memory}")
     if snapshot:
         parts.append(f"\n[ATHLETE SNAPSHOT]\n{snapshot}")
+    parts.append(f"\n{_FORMATTING_REMINDER}")
 
     return "\n".join(parts)
 
