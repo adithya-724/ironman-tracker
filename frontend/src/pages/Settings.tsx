@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Key,
   Bike,
@@ -7,6 +8,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
@@ -25,6 +27,7 @@ export function Settings({
 }: {
   onResetWizard: () => void;
 }) {
+  const queryClient = useQueryClient();
   const savedProvider = (localStorage.getItem("trainpath_llm_provider") as Provider) || "anthropic";
   const savedKey = localStorage.getItem("trainpath_llm_key") || "";
 
@@ -35,6 +38,27 @@ export function Settings({
   const [deleting, setDeleting] = useState(false);
 
   const currentProvider = providers.find((p) => p.id === provider)!;
+
+  const stravaQ = useQuery({
+    queryKey: ["strava", "status"],
+    queryFn: api.stravaStatus,
+  });
+
+  const syncMut = useMutation({
+    mutationFn: api.stravaSync,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["activities"] });
+    },
+  });
+
+  // Check URL params for Strava callback result
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("strava") === "connected") {
+      stravaQ.refetch();
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   const deleteAll = async () => {
     setDeleting(true);
@@ -53,6 +77,10 @@ export function Settings({
     localStorage.setItem("trainpath_llm_key", apiKey);
     setKeyStatus("saved");
     setTimeout(() => setKeyStatus("idle"), 2000);
+  };
+
+  const connectStrava = () => {
+    window.location.href = "http://localhost:8000/api/v1/integrations/strava/connect";
   };
 
   return (
@@ -137,13 +165,45 @@ export function Settings({
           </div>
           <h2 className="font-heading font-semibold text-text">Strava</h2>
         </div>
-        <p className="text-sm text-text-dim mb-3">
-          Connect Strava to auto-sync activities. You need to register your own Strava API app
-          first.
-        </p>
-        <Button variant="secondary" disabled>
-          Connect Strava (v0.3)
-        </Button>
+
+        {stravaQ.data?.connected ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-success text-sm">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Connected (Athlete {stravaQ.data.athlete_id})</span>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => syncMut.mutate()}
+                disabled={syncMut.isPending}
+              >
+                {syncMut.isPending && <RefreshCw className="w-4 h-4 animate-spin mr-2" />}
+                {syncMut.isPending ? "Syncing…" : "Sync Now"}
+              </Button>
+              <Button variant="ghost" onClick={connectStrava}>
+                Re-connect
+              </Button>
+            </div>
+            {syncMut.isSuccess && (
+              <p className="text-sm text-success">
+                Synced {syncMut.data.synced} new activities
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-text-dim mb-3">
+              Connect Strava to auto-sync activities. You need to register your own Strava API app
+              first and set <code className="text-cyan">TRAINPATH_STRAVA_CLIENT_ID</code> and{" "}
+              <code className="text-cyan">TRAINPATH_STRAVA_CLIENT_SECRET</code> in your backend{" "}
+              <code className="text-cyan">.env</code> file.
+            </p>
+            <Button variant="secondary" onClick={connectStrava}>
+              Connect Strava
+            </Button>
+          </>
+        )}
       </div>
 
       {/* Event & Plan */}

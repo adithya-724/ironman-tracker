@@ -105,4 +105,11 @@ export const api = {
 
   // Reset
   resetAll: () => request<{ deleted: boolean }>("/api/v1/reset", { method: "POST" }),
+
+  // Strava
+  stravaStatus: () => request<{ connected: boolean; athlete_id?: number; expires_at?: number }>("/api/v1/integrations/strava/status"),
+  stravaSync: () => request<{ synced: number; total_fetched: number }>("/api/v1/integrations/strava/sync", { method: "POST" }),
+
+  // Unassigned activities
+  listUnassignedActivities: () => request<Activity[]>("/api/v1/activities/unassigned"),
 };

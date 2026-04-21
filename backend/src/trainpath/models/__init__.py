@@ -2,6 +2,7 @@ from trainpath.models.event import Event, Discipline, FitnessBaseline, EventType
 from trainpath.models.plan import Plan, Phase, Week, PlannedSession, GenerationSource
 from trainpath.models.activity import Activity, ActivitySource
 from trainpath.models.habit import HabitLog
+from trainpath.models.strava_token import StravaToken
 
 __all__ = [
     "Event",
@@ -17,4 +18,5 @@ __all__ = [
     "Activity",
     "ActivitySource",
     "HabitLog",
+    "StravaToken",
 ]

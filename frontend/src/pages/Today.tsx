@@ -9,6 +9,7 @@ import {
   TrendingUp,
   Flame,
   Circle,
+  Link2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RingGauge } from "@/components/RingGauge";
@@ -58,10 +59,16 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
     queryFn: () => api.listActivities({ from_date: todayStr(), to_date: todayStr() }),
   });
 
+  const unassignedQ = useQuery({
+    queryKey: ["activities", "unassigned"],
+    queryFn: api.listUnassignedActivities,
+  });
+
   const event = eventQ.data;
   const disciplines = disciplinesQ.data ?? [];
   const sessions = sessionsQ.data ?? [];
   const activities = activitiesQ.data ?? [];
+  const unassigned = unassignedQ.data ?? [];
 
   const todaySession = sessions[0];
   const hasLogged = activities.length > 0;
@@ -239,6 +246,41 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
           go fast.”
         </p>
       </div>
+
+      {/* Unassigned Strava activities */}
+      {unassigned.length > 0 && (
+        <div className="rounded-xl border border-line bg-bg-2 p-5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-8 h-8 rounded-full bg-amber/20 flex items-center justify-center">
+              <Link2 className="w-4 h-4 text-amber" />
+            </div>
+            <h3 className="font-heading font-semibold text-text">Unassigned Activities</h3>
+            <span className="ml-auto text-xs text-text-mute font-mono">{unassigned.length} FROM STRAVA</span>
+          </div>
+          <div className="space-y-2">
+            {unassigned.slice(0, 5).map((act) => {
+              const disc = disciplines.find((d) => d.id === act.discipline_id);
+              return (
+                <div
+                  key={act.id}
+                  className="flex items-center gap-3 rounded-lg border border-line/60 bg-bg px-3 py-2.5"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-text truncate">{act.notes || "Unnamed activity"}</p>
+                    <p className="text-[10px] text-text-mute font-mono uppercase">
+                      {disc?.name || "Unknown"} · {Math.round(act.duration_sec / 60)}m
+                      {act.distance_m ? ` · ${(act.distance_m / 1000).toFixed(1)}km` : ""}
+                    </p>
+                  </div>
+                  <span className="text-[10px] text-text-mute font-mono">
+                    {new Date(act.start_time).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {showLogModal && disciplines.length > 0 && (
         <QuickLogModal

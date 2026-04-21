@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:5173"]
     )
+    strava_client_id: str | None = Field(default=None)
+    strava_client_secret: str | None = Field(default=None)
+    frontend_url: str = Field(default="http://localhost:5173")
 
     @property
     def resolved_database_url(self) -> str:

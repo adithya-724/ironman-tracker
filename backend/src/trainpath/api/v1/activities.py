@@ -9,6 +9,12 @@ from trainpath.models import Activity
 router = APIRouter(tags=["activities"])
 
 
+@router.get("/activities/unassigned")
+def list_unassigned_activities(session: Session = Depends(get_session)) -> list[Activity]:
+    stmt = select(Activity).where(Activity.planned_session_id == None).order_by(Activity.start_time.desc())
+    return list(session.exec(stmt))
+
+
 @router.get("/activities")
 def list_activities(
     from_date: str | None = None,
