@@ -52,10 +52,14 @@ export function Step6Plan({
         disciplineMap[disc.name] = created.id;
       }
 
-      // 3. Generate plan
+      // 3. Generate plan (LLM if key available, else template)
+      const provider = localStorage.getItem("trainpath_llm_provider");
+      const apiKey = localStorage.getItem("trainpath_llm_key");
       await api.generatePlan({
         event_id: event.id,
         constraints: data.constraints || {},
+        provider: provider || null,
+        api_key: apiKey || null,
       });
 
       // 4. Store event id locally for dashboard reference

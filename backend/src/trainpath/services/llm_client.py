@@ -182,4 +182,6 @@ def generate_plan_with_llm(
         text = text[:-3]
     text = text.strip()
 
-    return json.loads(text)
+    parsed = json.loads(text)
+    parsed["_raw"] = raw
+    return parsed

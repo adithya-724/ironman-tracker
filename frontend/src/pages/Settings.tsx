@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
@@ -48,6 +49,29 @@ export function Settings({
     mutationFn: api.stravaSync,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["activities"] });
+    },
+  });
+
+  const eventQ = useQuery({
+    queryKey: ["event", "current"],
+    queryFn: api.getCurrentEvent,
+  });
+
+  const regenerateMut = useMutation({
+    mutationFn: async () => {
+      const event = eventQ.data;
+      if (!event) throw new Error("No active event");
+      const provider = localStorage.getItem("trainpath_llm_provider");
+      const apiKey = localStorage.getItem("trainpath_llm_key");
+      return api.generatePlan({
+        event_id: event.id,
+        provider: provider || null,
+        api_key: apiKey || null,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["plan"] });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
     },
   });
 
@@ -214,14 +238,28 @@ export function Settings({
           </div>
           <h2 className="font-heading font-semibold text-text">Event & Plan</h2>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button variant="secondary" onClick={onResetWizard}>
             Re-run Wizard
           </Button>
-          <Button variant="ghost" disabled>
-            Regenerate Plan (v0.5)
+          <Button
+            variant="ghost"
+            onClick={() => regenerateMut.mutate()}
+            disabled={regenerateMut.isPending || !eventQ.data}
+          >
+            {regenerateMut.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+            {!regenerateMut.isPending && <Sparkles className="w-4 h-4 mr-2" />}
+            {regenerateMut.isPending ? "Generating…" : apiKey ? "Regenerate with LLM" : "Regenerate (Template)"}
           </Button>
         </div>
+        {regenerateMut.isSuccess && (
+          <p className="text-sm text-success mt-2">Plan regenerated successfully.</p>
+        )}
+        {regenerateMut.isError && (
+          <p className="text-sm text-danger mt-2">
+            {regenerateMut.error instanceof Error ? regenerateMut.error.message : "Failed to regenerate plan"}
+          </p>
+        )}
       </div>
 
       {/* Data */}

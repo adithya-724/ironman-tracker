@@ -235,6 +235,8 @@ export interface Plan {
 export interface PlanGenerateRequest {
   event_id: number;
   constraints?: Record<string, unknown>;
+  provider?: string | null;
+  api_key?: string | null;
 }
 
 export interface PlannedSession {
