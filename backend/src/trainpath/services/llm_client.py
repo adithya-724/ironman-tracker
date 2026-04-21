@@ -14,13 +14,13 @@ from trainpath.models import Discipline, Event
 DEFAULT_MODELS: dict[str, dict[str, str]] = {
     "plan": {
         "anthropic": "claude-3-5-sonnet-20241022",
-        "openai": "gpt-4o",
-        "openrouter": "anthropic/claude-3.5-sonnet",
+        "openai": "gpt-4.1",
+        "openrouter": "openai/gpt-4.1",
     },
     "coach": {
-        "anthropic": "claude-haiku-4-5-20251001",
-        "openai": "gpt-4o-mini",
-        "openrouter": "openai/gpt-4o-mini",
+        "anthropic": "claude-3-5-haiku-20241022",
+        "openai": "gpt-5-mini",
+        "openrouter": "openai/gpt-5-mini",
     },
 }
 
