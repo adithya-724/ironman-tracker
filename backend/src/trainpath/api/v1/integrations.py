@@ -147,17 +147,15 @@ def strava_sync(session: Session = Depends(get_session)) -> dict:
 
         # Map sport type to discipline
         sport = act.get("sport_type", "").lower()
-        if "run" in sport:
+        disc_id = None
+        if sport in ("run", "virtualrun", "walk", "hike"):
             disc_id = disciplines.get("run")
-        elif "ride" in sport or "bike" in sport:
+        elif sport in ("ride", "virtualride", "mountainbike", "gravelride", "ebikeride"):
             disc_id = disciplines.get("bike")
-        elif "swim" in sport:
+        elif sport == "swim":
             disc_id = disciplines.get("swim")
-        else:
-            disc_id = None
-
-        if not disc_id:
-            continue
+        elif sport in ("weighttraining", "workout"):
+            disc_id = disciplines.get("gym")
 
         start = datetime.fromisoformat(act["start_date"].replace("Z", "+00:00"))
         activity = Activity(

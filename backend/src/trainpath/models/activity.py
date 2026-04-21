@@ -13,7 +13,7 @@ class ActivitySource(str, Enum):
 
 class Activity(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    discipline_id: int = Field(foreign_key="discipline.id", index=True)
+    discipline_id: Optional[int] = Field(default=None, foreign_key="discipline.id", index=True)
     planned_session_id: Optional[int] = Field(default=None, foreign_key="plannedsession.id")
     source: ActivitySource = Field(default=ActivitySource.MANUAL)
     source_external_id: Optional[str] = None
