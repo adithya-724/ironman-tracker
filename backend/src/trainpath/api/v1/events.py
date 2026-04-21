@@ -1,12 +1,23 @@
 """Event and discipline endpoints."""
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from trainpath.db import get_session
 from trainpath.models import Discipline, Event, EventType
 
 router = APIRouter(tags=["events"])
+
+
+class EventCreate(BaseModel):
+    name: str
+    event_type: str = "triathlon"
+    event_date: date
+    location: str | None = None
+    notes: str | None = None
 
 
 @router.get("/events/current")
@@ -16,7 +27,14 @@ def get_current_event(session: Session = Depends(get_session)) -> Event | None:
 
 
 @router.post("/events")
-def create_event(event: Event, session: Session = Depends(get_session)) -> Event:
+def create_event(data: EventCreate, session: Session = Depends(get_session)) -> Event:
+    event = Event(
+        name=data.name,
+        event_type=data.event_type,
+        event_date=data.event_date,
+        location=data.location,
+        notes=data.notes or "",
+    )
     session.add(event)
     session.commit()
     session.refresh(event)
