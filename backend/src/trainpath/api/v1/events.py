@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from trainpath.db import get_session
-from trainpath.models import Discipline, Event, EventType
+from trainpath.models import Discipline, Event
 
 router = APIRouter(tags=["events"])
 

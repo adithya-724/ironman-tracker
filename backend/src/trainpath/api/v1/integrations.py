@@ -2,9 +2,9 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from httpx import AsyncClient
+
 from sqlmodel import Session, select
 
 from trainpath.config import get_settings
