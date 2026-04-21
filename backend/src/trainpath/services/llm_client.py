@@ -14,13 +14,13 @@ from trainpath.models import Discipline, Event
 DEFAULT_MODELS: dict[str, dict[str, str]] = {
     "plan": {
         "anthropic": "claude-3-5-sonnet-20241022",
-        "openai": "gpt-4.1",
-        "openrouter": "openai/gpt-4.1",
+        "openai": "gpt-4o",
+        "openrouter": "openai/gpt-4o",
     },
     "coach": {
         "anthropic": "claude-3-5-haiku-20241022",
-        "openai": "gpt-5-mini",
-        "openrouter": "openai/gpt-5-mini",
+        "openai": "gpt-4o-mini",
+        "openrouter": "openai/gpt-4o-mini",
     },
 }
 
@@ -131,6 +131,15 @@ def _call_anthropic(api_key: str, model: str, system: str, messages: list[dict[s
     return data["content"][0]["text"]
 
 
+class LLMProviderError(Exception):
+    """Raised when an LLM provider returns a non-2xx response."""
+
+    def __init__(self, status_code: int, detail: str) -> None:
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(f"LLM provider error {status_code}: {detail}")
+
+
 def _call_openai_compatible(url: str, api_key: str, model: str, system: str, messages: list[dict[str, str]]) -> str:
     headers = {
         "authorization": f"Bearer {api_key}",
@@ -154,7 +163,15 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, mes
         },
         timeout=120,
     )
-    resp.raise_for_status()
+    if resp.status_code >= 400:
+        try:
+            body = resp.json()
+            err = body.get("error", {})
+            msg = err.get("message", resp.text)
+        except Exception:
+            msg = resp.text
+        raise LLMProviderError(resp.status_code, msg)
+
     data = resp.json()
     return data["choices"][0]["message"]["content"]
 

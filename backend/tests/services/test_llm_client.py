@@ -12,7 +12,7 @@ def _mock_anthropic_response(text: str) -> MagicMock:
 
 def _mock_openai_response(text: str) -> MagicMock:
     mock_resp = MagicMock()
-    mock_resp.raise_for_status = MagicMock()
+    mock_resp.status_code = 200
     mock_resp.json.return_value = {"choices": [{"message": {"content": text}}]}
     return mock_resp
 

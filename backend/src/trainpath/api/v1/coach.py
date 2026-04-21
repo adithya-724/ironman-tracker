@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 from trainpath.db import get_session
 from trainpath.models.coach import CoachMemory, CoachMessage
 from trainpath.services.coach_context import build_system_prompt, load_history
-from trainpath.services.llm_client import DEFAULT_MODELS, call_llm
+from trainpath.services.llm_client import DEFAULT_MODELS, LLMProviderError, call_llm
 
 logger = logging.getLogger(__name__)
 
@@ -59,14 +59,21 @@ def coach_chat(
 
     model = DEFAULT_MODELS["coach"].get(data.provider, "gpt-4o-mini")
 
-    reply = call_llm(
-        provider=data.provider,
-        api_key=data.api_key or "",
-        model=model,
-        system=system,
-        messages=messages,
-        base_url=data.base_url,
-    )
+    try:
+        reply = call_llm(
+            provider=data.provider,
+            api_key=data.api_key or "",
+            model=model,
+            system=system,
+            messages=messages,
+            base_url=data.base_url,
+        )
+    except LLMProviderError as exc:
+        logger.warning("Coach LLM call failed: %s", exc.detail)
+        raise HTTPException(
+            status_code=502,
+            detail=f"LLM provider error: {exc.detail}",
+        )
 
     # Persist both turns
     session.add(CoachMessage(event_id=data.event_id, role="user", content=data.message))
