@@ -1,6 +1,7 @@
 """Plan generation and retrieval endpoints."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from trainpath.db import get_session
@@ -8,6 +9,11 @@ from trainpath.models import Plan, Week, PlannedSession
 from trainpath.services.plan_generator import generate_plan
 
 router = APIRouter(tags=["plans"])
+
+
+class PlanGenerateRequest(BaseModel):
+    event_id: int
+    constraints: dict | None = None
 
 
 @router.get("/plans/active")
@@ -18,27 +24,26 @@ def get_active_plan(session: Session = Depends(get_session)) -> Plan | None:
 
 @router.post("/plans/generate")
 def generate_plan_endpoint(
-    event_id: int,
-    constraints: dict | None = None,
+    data: PlanGenerateRequest,
     session: Session = Depends(get_session),
 ) -> Plan:
     from trainpath.models import Event, Discipline
 
-    event = session.get(Event, event_id)
+    event = session.get(Event, data.event_id)
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
 
-    disciplines = list(session.exec(select(Discipline).where(Discipline.event_id == event_id)))
+    disciplines = list(session.exec(select(Discipline).where(Discipline.event_id == data.event_id)))
     if not disciplines:
         raise HTTPException(status_code=400, detail="No disciplines for event")
 
     # Deactivate existing plans
-    for plan in session.exec(select(Plan).where(Plan.event_id == event_id)):
+    for plan in session.exec(select(Plan).where(Plan.event_id == data.event_id)):
         plan.is_active = False
         session.add(plan)
     session.commit()
 
-    plan = generate_plan(session, event, disciplines, constraints or {})
+    plan = generate_plan(session, event, disciplines, data.constraints or {})
     return plan
 
 
