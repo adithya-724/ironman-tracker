@@ -1,6 +1,6 @@
 """Activity (logged workout) endpoints."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from trainpath.db import get_session
@@ -39,3 +39,20 @@ def create_activity(activity: Activity, session: Session = Depends(get_session))
     session.commit()
     session.refresh(activity)
     return activity
+
+
+@router.patch("/activities/{activity_id}")
+def update_activity(
+    activity_id: int,
+    patch: Activity,
+    session: Session = Depends(get_session),
+) -> Activity:
+    db_activity = session.get(Activity, activity_id)
+    if not db_activity:
+        raise HTTPException(status_code=404, detail="Activity not found")
+    for key, value in patch.model_dump(exclude_unset=True).items():
+        setattr(db_activity, key, value)
+    session.add(db_activity)
+    session.commit()
+    session.refresh(db_activity)
+    return db_activity

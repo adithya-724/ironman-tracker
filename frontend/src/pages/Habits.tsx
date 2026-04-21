@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Flame, Moon, Scale, Smile, Frown, Loader2 } from "lucide-react";
+import { Flame, Moon, Scale, Smile, Frown, Loader2, CheckCircle2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
 
@@ -63,12 +63,23 @@ export function Habits() {
 
       <div className="rounded-xl border border-line bg-bg-2 p-5">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="font-heading font-semibold text-text">Log for {date}</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="font-heading font-semibold text-text">Log for {date}</h2>
+            {!!log && (
+              <span className="flex items-center gap-1 text-xs text-success font-mono">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                LOGGED
+              </span>
+            )}
+          </div>
           <input
             type="date"
             className="bg-bg-3 border border-line rounded-lg px-3 py-1.5 text-sm text-text focus:outline-none focus:border-cyan"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              saveMut.reset();
+            }}
           />
         </div>
 
@@ -208,7 +219,8 @@ export function Habits() {
             <div className="flex items-center gap-3 mt-4">
               <Button onClick={() => saveMut.mutate()} disabled={isSaving}>
                 {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                {isSaving ? "Saving…" : saveMut.isSuccess ? "Saved!" : "Save Log"}
+                {!isSaving && !!log && <Pencil className="w-4 h-4 mr-2" />}
+                {isSaving ? "Saving…" : saveMut.isSuccess ? "Updated!" : !!log ? "Update Log" : "Save Log"}
               </Button>
               {saveMut.isSuccess && <span className="text-sm text-success">Entry saved.</span>}
               {saveMut.isError && (

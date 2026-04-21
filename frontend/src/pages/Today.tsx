@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   Waves,
   Bike,
@@ -32,6 +32,10 @@ const disciplineIcons: Record<string, React.ElementType> = {
 
 function todayStr() {
   return new Date().toISOString().split("T")[0];
+}
+
+function isoDate(d: Date) {
+  return d.toISOString().split("T")[0];
 }
 
 export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) => void }) {
@@ -69,6 +73,15 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
   const sessions = sessionsQ.data ?? [];
   const activities = activitiesQ.data ?? [];
   const unassigned = unassignedQ.data ?? [];
+
+  const assignMut = useMutation({
+    mutationFn: ({ activityId, sessionId }: { activityId: number; sessionId: number }) =>
+      api.updateActivity(activityId, { planned_session_id: sessionId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["activities"] });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
 
   const todaySession = sessions[0];
   const hasLogged = activities.length > 0;
@@ -260,6 +273,10 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
           <div className="space-y-2">
             {unassigned.slice(0, 5).map((act) => {
               const disc = disciplines.find((d) => d.id === act.discipline_id);
+              const actDate = isoDate(new Date(act.start_time));
+              const matchSession = sessions.find(
+                (s) => s.scheduled_date === actDate && s.discipline_id === act.discipline_id
+              );
               return (
                 <div
                   key={act.id}
@@ -272,9 +289,19 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
                       {act.distance_m ? ` · ${(act.distance_m / 1000).toFixed(1)}km` : ""}
                     </p>
                   </div>
-                  <span className="text-[10px] text-text-mute font-mono">
-                    {new Date(act.start_time).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </span>
+                  {matchSession ? (
+                    <button
+                      onClick={() => assignMut.mutate({ activityId: act.id, sessionId: matchSession.id })}
+                      disabled={assignMut.isPending}
+                      className="px-2 py-1 rounded-md bg-amber/10 text-amber text-xs font-mono font-semibold hover:bg-amber/20 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {assignMut.isPending ? "…" : "Assign"}
+                    </button>
+                  ) : (
+                    <span className="text-[10px] text-text-mute font-mono">
+                      {new Date(act.start_time).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </span>
+                  )}
                 </div>
               );
             })}

@@ -91,6 +91,8 @@ export const api = {
   },
   createActivity: (data: ActivityCreate) =>
     request<Activity>("/api/v1/activities", { method: "POST", body: JSON.stringify(data) }),
+  updateActivity: (id: number, data: Partial<ActivityCreate>) =>
+    request<Activity>(`/api/v1/activities/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
 
   // Habits
   listHabits: (params?: { from_date?: string; to_date?: string }) => {
