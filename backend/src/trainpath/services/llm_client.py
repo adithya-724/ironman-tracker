@@ -1,4 +1,4 @@
-"""LLM client for plan generation.
+"""LLM client for plan generation and coaching.
 
 Supports Anthropic, OpenAI, OpenRouter, and custom OpenAI-compatible endpoints.
 """
@@ -10,10 +10,18 @@ import httpx
 
 from trainpath.models import Discipline, Event
 
-DEFAULT_MODELS: dict[str, str] = {
-    "anthropic": "claude-3-5-sonnet-20241022",
-    "openai": "gpt-4o",
-    "openrouter": "anthropic/claude-3.5-sonnet",
+# Default models per purpose
+DEFAULT_MODELS: dict[str, dict[str, str]] = {
+    "plan": {
+        "anthropic": "claude-3-5-sonnet-20241022",
+        "openai": "gpt-4o",
+        "openrouter": "anthropic/claude-3.5-sonnet",
+    },
+    "coach": {
+        "anthropic": "claude-haiku-4-5-20251001",
+        "openai": "gpt-4o-mini",
+        "openrouter": "openai/gpt-4o-mini",
+    },
 }
 
 BASE_URLS: dict[str, str] = {
@@ -23,7 +31,7 @@ BASE_URLS: dict[str, str] = {
 }
 
 
-SYSTEM_PROMPT = """You are an expert triathlon and endurance sport coach. You create personalized, periodized training plans.
+PLAN_SYSTEM_PROMPT = """You are an expert triathlon and endurance sport coach. You create personalized, periodized training plans.
 
 Your response MUST be a single valid JSON object with this exact structure:
 
@@ -66,7 +74,7 @@ Rules:
 """
 
 
-def _build_user_prompt(
+def _build_plan_user_prompt(
     event: Event,
     disciplines: list[Discipline],
     constraints: dict[str, Any],
@@ -101,7 +109,8 @@ Disciplines:
 Generate the plan as JSON."""
 
 
-def _call_anthropic(api_key: str, model: str, system: str, user: str) -> str:
+def _call_anthropic(api_key: str, model: str, system: str, messages: list[dict[str, str]]) -> str:
+    anthropic_messages = [m for m in messages if m["role"] != "system"]
     resp = httpx.post(
         BASE_URLS["anthropic"],
         headers={
@@ -113,7 +122,7 @@ def _call_anthropic(api_key: str, model: str, system: str, user: str) -> str:
             "model": model,
             "max_tokens": 4096,
             "system": system,
-            "messages": [{"role": "user", "content": user}],
+            "messages": anthropic_messages,
         },
         timeout=120,
     )
@@ -122,7 +131,7 @@ def _call_anthropic(api_key: str, model: str, system: str, user: str) -> str:
     return data["content"][0]["text"]
 
 
-def _call_openai_compatible(url: str, api_key: str, model: str, system: str, user: str) -> str:
+def _call_openai_compatible(url: str, api_key: str, model: str, system: str, messages: list[dict[str, str]]) -> str:
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",
@@ -131,15 +140,15 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, use
         headers["http-referer"] = "http://localhost:5173"
         headers["x-title"] = "Trainpath"
 
+    full_messages = [{"role": "system", "content": system}]
+    full_messages.extend([m for m in messages if m["role"] != "system"])
+
     resp = httpx.post(
         url,
         headers=headers,
         json={
             "model": model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
+            "messages": full_messages,
             "temperature": 0.4,
             "max_tokens": 4096,
         },
@@ -150,29 +159,51 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, use
     return data["choices"][0]["message"]["content"]
 
 
+def call_llm(
+    provider: str,
+    api_key: str,
+    model: str,
+    system: str,
+    messages: list[dict[str, str]],
+    base_url: str | None = None,
+) -> str:
+    """Generic LLM call for chat or plan generation."""
+    if provider == "anthropic":
+        return _call_anthropic(api_key, model, system, messages)
+    elif provider == "custom":
+        if not base_url:
+            raise ValueError("base_url is required when provider='custom'")
+        return _call_openai_compatible(base_url, api_key, model, system, messages)
+    else:
+        url = BASE_URLS.get(provider, BASE_URLS["openai"])
+        return _call_openai_compatible(url, api_key, model, system, messages)
+
+
 def generate_plan_with_llm(
     provider: str,
     api_key: str,
     event: Event,
     disciplines: list[Discipline],
     constraints: dict[str, Any] | None,
-) -> dict[str, Any]:
-    """Call the configured LLM and return parsed plan JSON."""
+    model: str | None = None,
+    base_url: str | None = None,
+) -> tuple[dict[str, Any], str]:
+    """Call the configured LLM and return (parsed_plan_dict, raw_response_string)."""
     from datetime import date
     weeks_available = max(4, (event.event_date - date.today()).days // 7)
 
-    user_prompt = _build_user_prompt(event, disciplines, constraints or {}, weeks_available)
-    model = DEFAULT_MODELS.get(provider, "gpt-4o")
+    user_prompt = _build_plan_user_prompt(event, disciplines, constraints or {}, weeks_available)
+    resolved_model = model or DEFAULT_MODELS["plan"].get(provider, "gpt-4o")
 
-    if provider == "anthropic":
-        raw = _call_anthropic(api_key, model, SYSTEM_PROMPT, user_prompt)
-    elif provider == "custom":
-        raw = _call_openai_compatible(api_key, model, SYSTEM_PROMPT, user_prompt)
-    else:
-        url = BASE_URLS.get(provider, BASE_URLS["openai"])
-        raw = _call_openai_compatible(url, api_key, model, SYSTEM_PROMPT, user_prompt)
+    raw = call_llm(
+        provider=provider,
+        api_key=api_key,
+        model=resolved_model,
+        system=PLAN_SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": user_prompt}],
+        base_url=base_url,
+    )
 
-    # Extract JSON from markdown code block if present
     text = raw.strip()
     if text.startswith("```json"):
         text = text[7:]
@@ -182,6 +213,4 @@ def generate_plan_with_llm(
         text = text[:-3]
     text = text.strip()
 
-    parsed = json.loads(text)
-    parsed["_raw"] = raw
-    return parsed
+    return json.loads(text), raw
