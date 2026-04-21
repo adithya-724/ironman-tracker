@@ -7,12 +7,12 @@ import { Wizard, isWizardComplete } from "@/components/Wizard";
 import { Today } from "@/pages/Today";
 import { WorkoutDetail } from "@/pages/WorkoutDetail";
 import { WeeklyOverview } from "@/pages/WeeklyOverview";
-import { RunDeepDive } from "@/pages/RunDeepDive";
+import { Disciplines } from "@/pages/Disciplines";
 import { Habits } from "@/pages/Habits";
 import { AICoach } from "@/pages/AICoach";
 import { Settings } from "@/pages/Settings";
 
-type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "coach" | "settings";
+type Screen = "today" | "weekly" | "disciplines" | "habits" | "coach" | "settings";
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("today");
@@ -22,28 +22,27 @@ export function App() {
 
   const health = useQuery({ queryKey: ["health"], queryFn: api.health });
 
+  const handleViewWorkout = (sessionId: number) => {
+    setSelectedSessionId(sessionId);
+  };
+
+  const handleBackFromWorkout = () => {
+    setSelectedSessionId(null);
+  };
+
   const renderScreen = () => {
     switch (screen) {
       case "today":
-        return (
-          <Today
-            onViewWorkout={(sessionId) => {
-              setSelectedSessionId(sessionId);
-              setScreen("workout");
-            }}
-          />
-        );
-      case "workout":
-        return (
-          <WorkoutDetail
-            sessionId={selectedSessionId}
-            onBack={() => setScreen("today")}
-          />
-        );
+        return <Today onViewWorkout={handleViewWorkout} />;
       case "weekly":
-        return <WeeklyOverview onViewDay={() => setScreen("today")} />;
-      case "run":
-        return <RunDeepDive />;
+        return (
+          <WeeklyOverview
+            onViewDay={() => setScreen("today")}
+            onViewWorkout={handleViewWorkout}
+          />
+        );
+      case "disciplines":
+        return <Disciplines onViewWorkout={handleViewWorkout} />;
       case "habits":
         return <Habits />;
       case "coach":
@@ -58,7 +57,7 @@ export function App() {
           />
         );
       default:
-        return <Today onViewWorkout={() => setScreen("workout")} />;
+        return <Today onViewWorkout={handleViewWorkout} />;
     }
   };
 
@@ -68,9 +67,15 @@ export function App() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-bg">
-      <Sidebar active={screen} onNavigate={setScreen} />
+      <Sidebar
+        active={screen}
+        onNavigate={(s) => {
+          setSelectedSessionId(null);
+          setScreen(s);
+        }}
+      />
 
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className="flex-1 flex flex-col min-w-0 relative">
         <header className="h-14 border-b border-line flex items-center justify-between px-6 shrink-0">
           <div className="flex items-center gap-3">
             <span className="font-heading text-lg font-bold text-cyan tracking-tight">
@@ -100,8 +105,15 @@ export function App() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-6">
-          {renderScreen()}
+        <div className="flex-1 overflow-auto p-6 relative">
+          {selectedSessionId !== null ? (
+            <WorkoutDetail
+              sessionId={selectedSessionId}
+              onBack={handleBackFromWorkout}
+            />
+          ) : (
+            renderScreen()
+          )}
         </div>
       </main>
 

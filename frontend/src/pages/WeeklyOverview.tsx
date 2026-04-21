@@ -53,7 +53,13 @@ function guessSessionType(title: string): string {
   return "run";
 }
 
-export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => void }) {
+export function WeeklyOverview({
+  onViewDay: _onViewDay,
+  onViewWorkout,
+}: {
+  onViewDay: () => void;
+  onViewWorkout: (sessionId: number) => void;
+}) {
   const { mon, sun } = weekBounds();
   const from = isoDate(mon);
   const to = isoDate(sun);
@@ -101,13 +107,13 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
     day: string;
     date: string;
     status: string;
-    sessions: { type: string; title: string; done: boolean }[];
+    sessions: { id: number | null; type: string; title: string; done: boolean }[];
   }[] = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(mon);
     d.setDate(mon.getDate() + i);
     const ds = isoDate(d);
     const isToday = ds === todayStr;
-    const daySessions = sessions
+    const daySessions: { id: number | null; type: string; title: string; done: boolean }[] = sessions
       .filter((s) => s.scheduled_date === ds)
       .map((s) => {
         const type = guessSessionType(s.title);
@@ -116,11 +122,11 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
             a.planned_session_id === s.id ||
             (isoDate(new Date(a.start_time)) === ds && a.discipline_id === s.discipline_id),
         );
-        return { type, title: s.title, done: !!act };
+        return { id: s.id, type, title: s.title, done: !!act };
       });
     // If no sessions and it's a rest day, show rest
     if (daySessions.length === 0) {
-      daySessions.push({ type: "rest", title: "Rest / Active Recovery", done: false });
+      daySessions.push({ id: null, type: "rest", title: "Rest / Active Recovery", done: false });
     }
     return {
       day: dayName(i),
@@ -257,7 +263,13 @@ export function WeeklyOverview({ onViewDay: _onViewDay }: { onViewDay: () => voi
                     return (
                       <div
                         key={i}
-                        className="flex items-center gap-3 rounded-lg border border-line/60 bg-bg px-3 py-2.5"
+                        onClick={() => {
+                          if (s.id) onViewWorkout(s.id);
+                        }}
+                        className={[
+                          "flex items-center gap-3 rounded-lg border border-line/60 bg-bg px-3 py-2.5 transition-colors",
+                          s.id ? "cursor-pointer hover:border-cyan" : "",
+                        ].join(" ")}
                       >
                         <div
                           className="w-8 h-8 rounded-md flex items-center justify-center shrink-0"

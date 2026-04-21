@@ -1,20 +1,18 @@
 import {
   LayoutDashboard,
-  Dumbbell,
+  Target,
   CalendarDays,
-  Footprints,
   Heart,
   Sparkles,
   Settings,
 } from "lucide-react";
 
-type Screen = "today" | "workout" | "weekly" | "run" | "habits" | "coach" | "settings";
+type Screen = "today" | "weekly" | "disciplines" | "habits" | "coach" | "settings";
 
 const items: { id: Screen; label: string; icon: React.ElementType }[] = [
   { id: "today", label: "Today", icon: LayoutDashboard },
-  { id: "workout", label: "Workout", icon: Dumbbell },
   { id: "weekly", label: "Weekly", icon: CalendarDays },
-  { id: "run", label: "Run", icon: Footprints },
+  { id: "disciplines", label: "Disciplines", icon: Target },
   { id: "habits", label: "Habits", icon: Heart },
   { id: "coach", label: "AI Coach", icon: Sparkles },
 ];
