@@ -18,6 +18,7 @@ class PlanGenerateRequest(BaseModel):
     constraints: dict | None = None
     provider: str | None = None
     api_key: str | None = None
+    base_url: str | None = None
 
 
 @router.get("/plans/active")
@@ -50,27 +51,27 @@ def generate_plan_endpoint(
     # Try LLM if provider and key are provided
     if data.provider and data.api_key:
         try:
-            llm_data = generate_plan_with_llm(
+            llm_data, raw = generate_plan_with_llm(
                 provider=data.provider,
                 api_key=data.api_key,
                 event=event,
                 disciplines=disciplines,
                 constraints=data.constraints,
+                base_url=data.base_url,
             )
             return create_plan_from_llm_json(
                 session=session,
                 event=event,
                 disciplines=disciplines,
                 llm_data=llm_data,
-                raw_response=llm_data.get("_raw", ""),
+                raw_response=raw,
                 provider=data.provider,
             )
-        except Exception:
-            # Fallback to template on any LLM failure
-            pass
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("LLM plan generation failed, falling back to template: %s", exc)
 
-    plan = generate_plan(session, event, disciplines, data.constraints or {})
-    return plan
+    return generate_plan(session=session, event=event, disciplines=disciplines, constraints=data.constraints or {})
 
 
 @router.get("/plans/{plan_id}/weeks")
