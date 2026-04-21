@@ -3,6 +3,7 @@ from trainpath.models.plan import Plan, Phase, Week, PlannedSession, GenerationS
 from trainpath.models.activity import Activity, ActivitySource
 from trainpath.models.habit import HabitLog
 from trainpath.models.strava_token import StravaToken
+from trainpath.models.coach import CoachMessage, CoachMemory
 
 __all__ = [
     "Event",
@@ -19,4 +20,6 @@ __all__ = [
     "ActivitySource",
     "HabitLog",
     "StravaToken",
+    "CoachMessage",
+    "CoachMemory",
 ]
