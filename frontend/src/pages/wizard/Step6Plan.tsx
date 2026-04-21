@@ -19,10 +19,22 @@ export function Step6Plan({
     setGenerating(true);
     setError(null);
     try {
+      // Map frontend presets to backend event_type enum values
+      const presetToType: Record<string, string> = {
+        "ironman_70.3": "triathlon",
+        ironman_full: "triathlon",
+        sprint_tri: "triathlon",
+        marathon: "run",
+        half_marathon: "run",
+        hyrox: "hyrox",
+        mtb: "mtb",
+        custom: "custom",
+      };
+
       // 1. Create event
       const event = await api.createEvent({
         name: data.event?.name || "Untitled Event",
-        event_type: data.event?.preset || "custom",
+        event_type: presetToType[data.event?.preset || "custom"] || "custom",
         event_date: data.event?.date || new Date().toISOString().split("T")[0],
         location: data.event?.location || undefined,
       });
