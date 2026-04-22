@@ -1,7 +1,7 @@
 """add_coach_tables
 
 Revision ID: a1b2c3d4e5f6
-Revises: 84bddbd4dccb, 67b101f357c5
+Revises: 67b101f357c5
 Create Date: 2026-04-21
 
 """
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 revision = 'a1b2c3d4e5f6'
-down_revision = ('84bddbd4dccb', '67b101f357c5')
+down_revision = '67b101f357c5'
 branch_labels = None
 depends_on = None
 
