@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { CoachMessage } from "@/api/schema";
+import ReactMarkdown from "react-markdown";
 
 function formatTime(d: Date) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -111,7 +112,13 @@ export function AICoach() {
                   : "bg-cyan text-bg",
               ].join(" ")}
             >
-              {msg.content}
+              {msg.role === "coach" ? (
+                <div className="prose prose-sm prose-invert max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0 [&_p]:my-1 [&_strong]:text-text">
+                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                </div>
+              ) : (
+                msg.content
+              )}
               <div className={["text-[10px] font-mono mt-1.5", msg.role === "coach" ? "text-text-mute" : "text-cyan-dim"].join(" ")}>
                 {formatTime(new Date(msg.created_at))}
               </div>

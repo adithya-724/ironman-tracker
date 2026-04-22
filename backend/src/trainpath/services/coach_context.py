@@ -76,6 +76,8 @@ def _athlete_snapshot(session: Session, event_id: int) -> str:
                 dur = f"{ps.target_duration_sec // 60}min" if ps.target_duration_sec else "—"
                 disc_name = disc.name if disc else "—"
                 lines.append(f"  {ps.scheduled_date} | {disc_name} | {ps.session_type} | {dur}")
+                if ps.description:
+                    lines.append(f"    → {ps.description}")
 
     # Recent activities (last 14 days)
     recent_acts = session.exec(

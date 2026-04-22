@@ -18,6 +18,49 @@ from trainpath.models import (
 )
 
 
+_SESSION_DESCRIPTIONS: dict[str, str] = {
+    "z2_run": (
+        "Easy run at Zone 2 intensity — conversational pace throughout. "
+        "If you can't hold a full sentence, slow down. Focus on running form: relaxed shoulders, "
+        "midfoot strike, cadence ~170-180 spm. This builds your aerobic engine without accumulating fatigue."
+    ),
+    "z2_bike": (
+        "Easy ride at Zone 2 (60-70% HRmax). Smooth, circular pedal stroke. "
+        "Focus on breathing steadily and staying relaxed. "
+        "If you have a power meter, target 55-65% FTP. Great for aerobic base building."
+    ),
+    "tempo_bike": (
+        "Sustained tempo effort (Zone 3-4, ~75-85% HRmax). Hold a hard but controlled pace — "
+        "breathing is laboured but rhythmic. Builds lactate threshold. "
+        "Warm up 10 min easy, hold tempo for the middle block, cool down 5-10 min."
+    ),
+    "technique_swim": (
+        "Swim technique session — quality over distance. Begin with 200m easy warm-up. "
+        "Drill focus: catch and early vertical forearm, bilateral breathing every 3-5 strokes, "
+        "long body line with hips near the surface. Use fins or a pull buoy if needed. "
+        "If you're new to swimming, take extra time with each drill before moving on."
+    ),
+    "intervals_swim": (
+        "Swim interval set targeting speed and threshold. After 300m warm-up, complete "
+        "the main set with hard 25-50m efforts and controlled rest intervals. "
+        "Focus on maintaining stroke form even when tired — that's when the gains happen. "
+        "Target heart rate: 85-95% HRmax on efforts."
+    ),
+    "brick": (
+        "Bike-to-run brick session. The first few minutes of the run will feel uncomfortable — "
+        "legs heavy and stride choppy. That is normal and exactly what this session trains. "
+        "Keep run turnover high (~180 spm) rather than trying to push pace. "
+        "Practice your race transition: shoes off, helmet off, running shoes on, go."
+    ),
+    "gym": (
+        "Strength training. Focus on controlled, full range-of-motion movement — "
+        "3 sets of 8-12 reps per exercise. Rest 90 seconds between sets. "
+        "Key lifts: squat or deadlift pattern, hip hinge, push, pull, and core anti-rotation. "
+        "Stop 1-2 reps short of failure to avoid excessive soreness that bleeds into training."
+    ),
+}
+
+
 def _distribute_sessions(
     week_num: int,
     start_date: date,
@@ -87,7 +130,7 @@ def _distribute_sessions(
                 "scheduled_date": day,
                 "session_type": tmpl["type"],
                 "title": tmpl["title"],
-                "description": "",
+                "description": _SESSION_DESCRIPTIONS.get(tmpl["type"], ""),
                 "target_duration_sec": tmpl["dur"],
                 "discipline_id": disc.id if disc else None,
             }

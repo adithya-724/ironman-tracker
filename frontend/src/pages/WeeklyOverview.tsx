@@ -8,6 +8,8 @@ import {
   XCircle,
   Minus,
   Loader2,
+  Sparkles,
+  LayoutTemplate,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -195,7 +197,18 @@ export function WeeklyOverview({
     <div className="space-y-6 max-w-6xl mx-auto">
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-text-mute text-sm font-mono mb-1">{phaseName}</p>
+          <div className="flex items-center gap-2 mb-1">
+            <p className="text-text-mute text-sm font-mono">{phaseName}</p>
+            {plan.generation_source === "llm" ? (
+              <span className="flex items-center gap-1 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-cyan/10 text-cyan">
+                <Sparkles className="w-2.5 h-2.5" /> AI
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-bg-3 text-text-mute">
+                <LayoutTemplate className="w-2.5 h-2.5" /> TEMPLATE
+              </span>
+            )}
+          </div>
           <h1 className="font-heading text-4xl font-bold text-text">Weekly Overview</h1>
           <p className="text-text-dim mt-1">
             Week {weekNumber} of {totalWeeks} · {fmtDate(mon)} – {fmtDate(sun)}

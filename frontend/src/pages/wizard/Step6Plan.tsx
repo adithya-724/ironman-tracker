@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, Sparkles, LayoutTemplate } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
 import { formatLocalDate } from "@/lib/utils";
 import type { WizardData } from "@/components/Wizard";
+import type { Plan } from "@/api/schema";
 
 export function Step6Plan({
   data,
@@ -13,7 +14,7 @@ export function Step6Plan({
   update: (patch: Partial<WizardData>) => void;
 }) {
   const [generating, setGenerating] = useState(false);
-  const [done, setDone] = useState(false);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const generate = async () => {
@@ -41,34 +42,29 @@ export function Step6Plan({
       });
 
       // 2. Create disciplines
-      const disciplineMap: Record<string, number> = {};
       for (const disc of data.disciplines || []) {
-        const created = await api.createDiscipline(event.id, {
+        await api.createDiscipline(event.id, {
           name: disc.name,
           unit: disc.unit === "reps" ? "reps" : disc.unit === "min" ? "time_s" : "distance_m",
           race_target_value: parseFloat(disc.target) || 0,
           is_priority: disc.priority,
           order: 0,
         });
-        disciplineMap[disc.name] = created.id;
       }
 
-      // 3. Generate plan (LLM if key available, else template)
-      const provider = localStorage.getItem("trainpath_llm_provider");
-      const apiKey = localStorage.getItem("trainpath_llm_key");
-      const baseUrl = localStorage.getItem("trainpath_llm_base_url");
-      await api.generatePlan({
+      // 3. Generate plan (LLM if backend has key configured, else template)
+      const generatedPlan = await api.generatePlan({
         event_id: event.id,
-        constraints: data.constraints || {},
-        provider: provider || null,
-        api_key: apiKey || null,
-        base_url: baseUrl || null,
+        constraints: {
+          ...data.constraints,
+          ...(data.baseline ? { baseline: data.baseline } : {}),
+        },
       });
 
       // 4. Store event id locally for dashboard reference
       localStorage.setItem("trainpath_event_id", String(event.id));
 
-      setDone(true);
+      setPlan(generatedPlan);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to generate plan");
     } finally {
@@ -76,7 +72,8 @@ export function Step6Plan({
     }
   };
 
-  if (done) {
+  if (plan) {
+    const isLLM = plan.generation_source === "llm";
     return (
       <div className="space-y-5 text-center">
         <CheckCircle2 className="w-12 h-12 text-success mx-auto" />
@@ -85,12 +82,19 @@ export function Step6Plan({
           Your {data.event?.name ?? "event"} plan is ready. Foundation → Build → Peak → Taper.
         </p>
         <div className="rounded-lg border border-line bg-bg p-4 text-left space-y-2">
-          <div className="flex justify-between text-sm">
+          <div className="flex justify-between items-center text-sm">
             <span className="text-text-dim">Source</span>
-            <span className="font-mono text-cyan">
-              {data.hasKey ? "LLM-generated" : "Template"}
+            <span className={["flex items-center gap-1.5 font-mono text-xs font-semibold px-2 py-0.5 rounded-full", isLLM ? "bg-cyan/10 text-cyan" : "bg-bg-3 text-text-mute"].join(" ")}>
+              {isLLM ? <Sparkles className="w-3 h-3" /> : <LayoutTemplate className="w-3 h-3" />}
+              {isLLM ? "AI-GENERATED" : "TEMPLATE"}
             </span>
           </div>
+          {isLLM && plan.llm_model && (
+            <div className="flex justify-between text-sm">
+              <span className="text-text-dim">Model</span>
+              <span className="font-mono text-text-mute text-xs">{plan.llm_model}</span>
+            </div>
+          )}
           <div className="flex justify-between text-sm">
             <span className="text-text-dim">Disciplines</span>
             <span className="font-mono text-text">
@@ -98,6 +102,11 @@ export function Step6Plan({
             </span>
           </div>
         </div>
+        {!isLLM && (
+          <p className="text-xs text-text-mute">
+            Using a pre-baked template. Add <code className="text-cyan">TRAINPATH_LLM_API_KEY</code> to <code className="text-cyan">backend/.env</code> and regenerate for an AI-tailored plan.
+          </p>
+        )}
       </div>
     );
   }
@@ -107,9 +116,7 @@ export function Step6Plan({
       <h2 className="font-heading text-xl font-bold text-text">Generate your plan</h2>
       <p className="text-sm text-text-dim">
         We'll build a periodized plan based on your event date, baseline, and constraints.
-        {data.hasKey
-          ? " Using LLM for custom tailoring."
-          : " Using pre-baked templates (add an AI key later for LLM plans)."}
+        Uses LLM if configured in the backend, otherwise a pre-baked template.
       </p>
 
       <div className="rounded-lg border border-line bg-bg p-4 space-y-2">
