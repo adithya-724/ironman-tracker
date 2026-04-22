@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Key,
+  FileText,
   Bike,
   Calendar,
   Trash2,
@@ -14,32 +14,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { api } from "@/api/client";
 
-type Provider = "anthropic" | "openai" | "openrouter" | "custom";
-
-const providers: { id: Provider; name: string; placeholder: string; prefix: string }[] = [
-  { id: "anthropic", name: "Anthropic", placeholder: "sk-ant-api03-...", prefix: "sk-ant" },
-  { id: "openai", name: "OpenAI", placeholder: "sk-...", prefix: "sk-" },
-  { id: "openrouter", name: "OpenRouter", placeholder: "sk-or-...", prefix: "sk-or" },
-  { id: "custom", name: "Custom / Local", placeholder: "http://localhost:11434", prefix: "" },
-];
-
 export function Settings({
   onResetWizard,
 }: {
   onResetWizard: () => void;
 }) {
   const queryClient = useQueryClient();
-  const savedProvider = (localStorage.getItem("trainpath_llm_provider") as Provider) || "anthropic";
-  const savedKey = localStorage.getItem("trainpath_llm_key") || "";
-  const savedBaseUrl = localStorage.getItem("trainpath_llm_base_url") || "";
-
-  const [provider, setProvider] = useState<Provider>(savedProvider);
-  const [apiKey, setApiKey] = useState(savedKey || savedBaseUrl);
-  const [keyStatus, setKeyStatus] = useState<"idle" | "saved">("idle");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const currentProvider = providers.find((p) => p.id === provider)!;
 
   const stravaQ = useQuery({
     queryKey: ["strava", "status"],
@@ -62,15 +44,7 @@ export function Settings({
     mutationFn: async () => {
       const event = eventQ.data;
       if (!event) throw new Error("No active event");
-      const provider = localStorage.getItem("trainpath_llm_provider");
-      const apiKey = localStorage.getItem("trainpath_llm_key");
-      const baseUrl = localStorage.getItem("trainpath_llm_base_url");
-      return api.generatePlan({
-        event_id: event.id,
-        provider: provider || null,
-        api_key: apiKey || null,
-        base_url: baseUrl || null,
-      });
+      return api.generatePlan({ event_id: event.id });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["plan"] });
@@ -98,20 +72,6 @@ export function Settings({
     }
   };
 
-  const saveKey = () => {
-    if (!apiKey.trim()) return;
-    localStorage.setItem("trainpath_llm_provider", provider);
-    if (provider === "custom") {
-      localStorage.setItem("trainpath_llm_base_url", apiKey);
-      localStorage.removeItem("trainpath_llm_key");
-    } else {
-      localStorage.setItem("trainpath_llm_key", apiKey);
-      localStorage.removeItem("trainpath_llm_base_url");
-    }
-    setKeyStatus("saved");
-    setTimeout(() => setKeyStatus("idle"), 2000);
-  };
-
   const connectStrava = () => {
     window.location.href = "http://localhost:8000/api/v1/integrations/strava/connect";
   };
@@ -123,71 +83,22 @@ export function Settings({
         <p className="text-text-dim mt-1">Configure integrations, keys, and data.</p>
       </div>
 
-      {/* AI Provider */}
+      {/* AI Configuration */}
       <div className="rounded-xl border border-line bg-bg-2 p-5">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 rounded-lg bg-cyan/20 flex items-center justify-center">
-            <Key className="w-4 h-4 text-cyan" />
+            <FileText className="w-4 h-4 text-cyan" />
           </div>
-          <h2 className="font-heading font-semibold text-text">AI Provider</h2>
+          <h2 className="font-heading font-semibold text-text">AI Configuration</h2>
         </div>
-
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-text-mute font-mono uppercase block mb-1">Provider</label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-              {providers.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    setProvider(p.id);
-                    setKeyStatus("idle");
-                  }}
-                  className={[
-                    "px-3 py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer",
-                    provider === p.id
-                      ? "bg-cyan/10 text-cyan border-cyan"
-                      : "bg-bg-3 text-text-dim border-line hover:text-text",
-                  ].join(" ")}
-                >
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs text-text-mute font-mono uppercase block mb-1">
-              {provider === "custom" ? "Base URL" : "API Key"}
-            </label>
-            <div className="flex gap-2">
-              <input
-                type={provider === "custom" ? "url" : "password"}
-                className="flex-1 bg-bg-3 border border-line rounded-lg px-3 py-2 text-sm text-text placeholder:text-text-mute focus:outline-none focus:border-cyan"
-                placeholder={currentProvider.placeholder}
-                value={apiKey}
-                onChange={(e) => {
-                  setApiKey(e.target.value);
-                  setKeyStatus("idle");
-                }}
-              />
-              <Button onClick={saveKey} disabled={!apiKey.trim()}>
-                Save
-              </Button>
-            </div>
-            {keyStatus === "saved" && (
-              <div className="flex items-center gap-2 mt-2 text-success text-sm">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Key saved to localStorage.</span>
-              </div>
-            )}
-          </div>
-          <p className="text-xs text-text-mute">
-            Required for LLM plan generation and weekly coach reports. Without a key, the app
-            uses template-based plans only. Supports Anthropic, OpenAI, OpenRouter, or any
-            OpenAI-compatible endpoint.
-          </p>
+        <div className="rounded-lg border border-line bg-bg-3 p-4 font-mono text-sm space-y-1 text-text-dim mb-3">
+          <p><span className="text-cyan">TRAINPATH_LLM_PROVIDER</span>=openai</p>
+          <p><span className="text-cyan">TRAINPATH_LLM_API_KEY</span>=sk-...</p>
         </div>
+        <p className="text-xs text-text-mute">
+          Set these in <code className="text-cyan">backend/.env</code>. The key never leaves the server.
+          See <code className="text-cyan">backend/.env.example</code> for all options including Anthropic, OpenRouter, and local models.
+        </p>
       </div>
 
       {/* Strava */}
@@ -258,7 +169,7 @@ export function Settings({
           >
             {regenerateMut.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
             {!regenerateMut.isPending && <Sparkles className="w-4 h-4 mr-2" />}
-            {regenerateMut.isPending ? "Generating…" : apiKey ? "Regenerate with LLM" : "Regenerate (Template)"}
+            {regenerateMut.isPending ? "Generating…" : "Regenerate Plan"}
           </Button>
         </div>
         {regenerateMut.isSuccess && (

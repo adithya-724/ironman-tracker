@@ -235,9 +235,6 @@ export interface Plan {
 export interface PlanGenerateRequest {
   event_id: number;
   constraints?: Record<string, unknown>;
-  provider?: string | null;
-  api_key?: string | null;
-  base_url?: string | null;
 }
 
 export interface PlannedSession {
@@ -329,9 +326,6 @@ export interface CoachMessage {
 export interface CoachChatRequest {
   event_id: number;
   message: string;
-  provider: string | null;
-  api_key: string | null;
-  base_url: string | null;
 }
 
 export interface CoachChatResponse {

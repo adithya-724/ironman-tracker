@@ -28,9 +28,6 @@ export type WizardData = {
     access: string;
     injuries: string;
   };
-  llmKey?: string;
-  llmProvider?: "anthropic" | "openai" | "openrouter" | "custom";
-  hasKey: boolean;
 };
 
 const STORAGE_KEY = "trainpath_wizard";
@@ -54,7 +51,7 @@ export function isWizardComplete(): boolean {
 
 export function Wizard({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState(1);
-  const [data, setData] = useState<WizardData>(loadWizardData() ?? { hasKey: false });
+  const [data, setData] = useState<WizardData>(loadWizardData() ?? {});
 
   const update = (patch: Partial<WizardData>) => {
     const next = { ...data, ...patch };

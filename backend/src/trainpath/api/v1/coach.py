@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from trainpath.config import get_settings
 from trainpath.db import get_session
 from trainpath.models.coach import CoachMemory, CoachMessage
 from trainpath.services.coach_context import build_system_prompt, load_history
@@ -33,9 +34,6 @@ Coach: {coach_reply}"""
 class CoachChatRequest(BaseModel):
     event_id: int
     message: str
-    provider: str | None = None
-    api_key: str | None = None
-    base_url: str | None = None
 
 
 class CoachChatResponse(BaseModel):
@@ -47,26 +45,27 @@ def coach_chat(
     data: CoachChatRequest,
     session: Session = Depends(get_session),
 ) -> CoachChatResponse:
-    if not data.provider or not (data.api_key or data.base_url):
+    cfg = get_settings()
+    if not cfg.llm_api_key and not cfg.llm_base_url:
         raise HTTPException(
             status_code=400,
-            detail="An LLM API key is required to use the AI coach. Add one in Settings.",
+            detail="LLM not configured. Set TRAINPATH_LLM_API_KEY in your .env file.",
         )
 
     system = build_system_prompt(session, data.event_id)
     history = load_history(session, data.event_id)
     messages = history + [{"role": "user", "content": data.message}]
 
-    model = DEFAULT_MODELS["coach"].get(data.provider, "gpt-4o-mini")
+    model = cfg.llm_coach_model or DEFAULT_MODELS["coach"].get(cfg.llm_provider, "gpt-4.1-mini")
 
     try:
         reply = call_llm(
-            provider=data.provider,
-            api_key=data.api_key or "",
+            provider=cfg.llm_provider,
+            api_key=cfg.llm_api_key,
             model=model,
             system=system,
             messages=messages,
-            base_url=data.base_url,
+            base_url=cfg.llm_base_url,
         )
     except LLMProviderError as exc:
         logger.warning("Coach LLM call failed: %s", exc.detail)
@@ -81,7 +80,7 @@ def coach_chat(
     session.commit()
 
     # Update memory (fire-and-forget — failure must not affect the response)
-    _try_update_memory(session, data, reply)
+    _try_update_memory(session, data.event_id, data.message, reply)
 
     return CoachChatResponse(reply=reply)
 
@@ -101,26 +100,27 @@ def get_coach_messages(
     )
 
 
-def _try_update_memory(session: Session, data: CoachChatRequest, reply: str) -> None:
+def _try_update_memory(session: Session, event_id: int, user_message: str, reply: str) -> None:
     try:
+        cfg = get_settings()
         mem = session.exec(
-            select(CoachMemory).where(CoachMemory.event_id == data.event_id)
+            select(CoachMemory).where(CoachMemory.event_id == event_id)
         ).first()
         current_memory = mem.content if mem else ""
 
         prompt = _MEMORY_UPDATE_PROMPT.format(
             memory=current_memory or "(empty)",
-            user_message=data.message,
+            user_message=user_message,
             coach_reply=reply,
         )
-        model = DEFAULT_MODELS["coach"].get(data.provider, "gpt-4o-mini")
+        model = cfg.llm_coach_model or DEFAULT_MODELS["coach"].get(cfg.llm_provider, "gpt-4.1-mini")
         updated = call_llm(
-            provider=data.provider,
-            api_key=data.api_key or "",
+            provider=cfg.llm_provider,
+            api_key=cfg.llm_api_key,
             model=model,
             system="You are a memory curator for a coaching system.",
             messages=[{"role": "user", "content": prompt}],
-            base_url=data.base_url,
+            base_url=cfg.llm_base_url,
         )
 
         if mem:
@@ -128,7 +128,7 @@ def _try_update_memory(session: Session, data: CoachChatRequest, reply: str) -> 
             mem.updated_at = datetime.utcnow()
             session.add(mem)
         else:
-            session.add(CoachMemory(event_id=data.event_id, content=updated))
+            session.add(CoachMemory(event_id=event_id, content=updated))
         session.commit()
     except Exception:
         logger.exception("Memory update failed (non-fatal)")

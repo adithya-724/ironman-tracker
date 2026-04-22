@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     strava_client_secret: str | None = Field(default=None)
     frontend_url: str = Field(default="http://localhost:5173")
 
+    # LLM configuration
+    llm_provider: str = Field(default="openai")
+    llm_api_key: str = Field(default="")
+    llm_base_url: str | None = Field(default=None)
+    llm_plan_model: str | None = Field(default=None)
+    llm_coach_model: str | None = Field(default=None)
+
     @property
     def resolved_database_url(self) -> str:
         if self.database_url:

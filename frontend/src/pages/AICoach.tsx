@@ -14,11 +14,6 @@ export function AICoach() {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const provider = localStorage.getItem("trainpath_llm_provider");
-  const apiKey = localStorage.getItem("trainpath_llm_key");
-  const baseUrl = localStorage.getItem("trainpath_llm_base_url");
-  const hasKey = !!(apiKey || baseUrl);
-
   const eventQ = useQuery({
     queryKey: ["event", "current"],
     queryFn: api.getCurrentEvent,
@@ -35,9 +30,6 @@ export function AICoach() {
       api.coachChat({
         event_id: eventQ.data!.id,
         message,
-        provider: provider || null,
-        api_key: apiKey || null,
-        base_url: baseUrl || null,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["coach", "messages"] });
@@ -80,11 +72,6 @@ export function AICoach() {
         </div>
       </div>
 
-      {!hasKey && (
-        <div className="mb-3 px-3 py-2 rounded-lg border border-line bg-bg-2 text-xs text-text-dim">
-          Add an LLM key in <span className="text-cyan">Settings</span> to enable the AI coach.
-        </div>
-      )}
 
       {/* Chat area */}
       <div className="flex-1 overflow-y-auto space-y-4 pr-2 mb-4 min-h-0">
@@ -156,13 +143,12 @@ export function AICoach() {
       <div className="shrink-0 flex gap-2">
         <input
           className="flex-1 bg-bg-3 border border-line rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-mute focus:outline-none focus:border-cyan"
-          placeholder={hasKey ? "Ask your coach anything..." : "Add an LLM key in Settings to chat"}
+          placeholder="Ask your coach anything..."
           value={input}
-          disabled={!hasKey}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
         />
-        <Button onClick={send} disabled={!input.trim() || chatMut.isPending || !hasKey}>
+        <Button onClick={send} disabled={!input.trim() || chatMut.isPending}>
           <Send className="w-4 h-4" />
         </Button>
       </div>
@@ -174,8 +160,7 @@ export function AICoach() {
             <button
               key={prompt}
               onClick={() => setInput(prompt)}
-              disabled={!hasKey}
-              className="text-xs px-2.5 py-1.5 rounded-md border border-line text-text-dim hover:text-cyan hover:border-cyan transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="text-xs px-2.5 py-1.5 rounded-md border border-line text-text-dim hover:text-cyan hover:border-cyan transition-colors cursor-pointer"
             >
               {prompt}
             </button>
