@@ -18,6 +18,7 @@ import { RingGauge } from "@/components/RingGauge";
 import { api } from "@/api/client";
 import { QuickLogModal } from "@/components/QuickLogModal";
 import { formatLocalDate } from "@/lib/utils";
+import { loadWizardData } from "@/components/Wizard";
 
 const disciplineColors: Record<string, string> = {
   Swim: "#00d4ff",
@@ -66,6 +67,7 @@ function unitLabel(unit: string) {
 export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) => void }) {
   const [showLogModal, setShowLogModal] = useState(false);
   const queryClient = useQueryClient();
+  const athleteName = loadWizardData()?.athleteName?.trim() || "";
 
   const eventQ = useQuery({
     queryKey: ["event", "current"],
@@ -124,7 +126,9 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
           <p className="text-text-mute text-sm font-mono mb-1">
             {event?.name ? `${event.name.toUpperCase()} · ${daysToRace} DAYS OUT` : "NO ACTIVE EVENT"}
           </p>
-          <h1 className="font-heading text-4xl font-bold text-text">Today</h1>
+          <h1 className="font-heading text-4xl font-bold text-text">
+            {athleteName ? `Hi, ${athleteName}` : "Today"}
+          </h1>
           <p className="text-text-dim mt-1">
             {new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
           </p>

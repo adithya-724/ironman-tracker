@@ -8,6 +8,7 @@ import { Step5LLMKey } from "@/pages/wizard/Step5LLMKey";
 import { Step6Plan } from "@/pages/wizard/Step6Plan";
 
 export type WizardData = {
+  athleteName?: string;
   event?: {
     preset: string;
     name: string;

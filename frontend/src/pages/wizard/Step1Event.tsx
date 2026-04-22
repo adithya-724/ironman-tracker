@@ -19,6 +19,7 @@ export function Step1Event({
   data: WizardData;
   update: (patch: Partial<WizardData>) => void;
 }) {
+  const [athleteName, setAthleteName] = useState(data.athleteName ?? "");
   const [preset, setPreset] = useState(data.event?.preset ?? "");
   const [name, setName] = useState(data.event?.name ?? "");
   const [date, setDate] = useState(data.event?.date ?? "");
@@ -27,13 +28,24 @@ export function Step1Event({
   useEffect(() => {
     const p = presets.find((x) => x.id === preset);
     update({
+      athleteName,
       event: { preset, name: name || p?.name || "", date, location },
     });
-  }, [preset, name, date, location]);
+  }, [athleteName, preset, name, date, location]);
 
   return (
     <div className="space-y-5">
       <h2 className="font-heading text-xl font-bold text-text">Choose your event</h2>
+
+      <div>
+        <label className="text-xs text-text-mute font-mono uppercase block mb-1">Your name</label>
+        <input
+          className="w-full bg-bg-3 border border-line rounded-lg px-3 py-2 text-sm text-text focus:outline-none focus:border-cyan"
+          value={athleteName}
+          onChange={(e) => setAthleteName(e.target.value)}
+          placeholder="e.g. Adithya"
+        />
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {presets.map((p) => (
