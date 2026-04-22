@@ -42,6 +42,17 @@ function isoDate(d: Date) {
   return formatLocalDate(d);
 }
 
+function weekRange(): { start: string; end: string } {
+  const now = new Date();
+  const day = now.getDay(); // 0 = Sun
+  const diffToMon = (day === 0 ? -6 : 1 - day);
+  const mon = new Date(now);
+  mon.setDate(now.getDate() + diffToMon);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  return { start: formatLocalDate(mon), end: formatLocalDate(sun) };
+}
+
 function fmtDuration(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
@@ -90,6 +101,16 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
     queryFn: () => api.listActivities({ from_date: todayStr(), to_date: todayStr() }),
   });
 
+  const week = weekRange();
+  const weekSessionsQ = useQuery({
+    queryKey: ["sessions", "week", week.start],
+    queryFn: () => api.listSessions({ from_date: week.start, to_date: week.end }),
+  });
+  const weekActivitiesQ = useQuery({
+    queryKey: ["activities", "week", week.start],
+    queryFn: () => api.listActivities({ from_date: week.start, to_date: week.end }),
+  });
+
   const unassignedQ = useQuery({
     queryKey: ["activities", "unassigned"],
     queryFn: api.listUnassignedActivities,
@@ -100,6 +121,8 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
   const sessions = sessionsQ.data ?? [];
   const activities = activitiesQ.data ?? [];
   const unassigned = unassignedQ.data ?? [];
+  const weekSessions = weekSessionsQ.data ?? [];
+  const weekActivities = weekActivitiesQ.data ?? [];
 
   const assignMut = useMutation({
     mutationFn: ({ activityId, sessionId }: { activityId: number; sessionId: number }) =>
@@ -154,22 +177,21 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
           const color = disciplineColors[d.name] || "#00d4ff";
           const Icon = disciplineIcons[d.name] || Dumbbell;
 
-          const discActs = activities.filter((a) => a.discipline_id === d.id);
-          const actualValue =
-            d.unit === "distance_m"
-              ? discActs.reduce((s, a) => s + (a.distance_m || 0), 0)
-              : d.unit === "time_s"
-              ? discActs.reduce((s, a) => s + a.duration_sec, 0)
-              : discActs.reduce((s, a) => s + a.duration_sec, 0);
+          // Weekly planned duration for this discipline (seconds)
+          const weekPlannedSec = weekSessions
+            .filter((s) => s.discipline_id === d.id && !s.is_skipped)
+            .reduce((sum, s) => sum + (s.target_duration_sec ?? 0), 0);
 
-          const maxVal = d.race_target_value || 1;
-          const pct = Math.min((actualValue / maxVal) * 100, 100);
+          // Weekly actual duration for this discipline (seconds)
+          const weekActualSec = weekActivities
+            .filter((a) => a.discipline_id === d.id)
+            .reduce((sum, a) => sum + a.duration_sec, 0);
 
-          const labelValue =
-            d.unit === "time_s"
-              ? `${Math.round(actualValue / 60)}`
-              : fmtDistance(actualValue, d.unit);
-          const labelUnit = unitLabel(d.unit);
+          const maxVal = weekPlannedSec || 1;
+          const pct = weekPlannedSec > 0 ? Math.min((weekActualSec / weekPlannedSec) * 100, 100) : 0;
+
+          const actualMin = Math.round(weekActualSec / 60);
+          const plannedMin = Math.round(weekPlannedSec / 60);
 
           return (
             <div
@@ -177,13 +199,13 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
               className="rounded-xl border border-line bg-bg-2 p-5 flex items-center gap-5"
             >
               <RingGauge
-                value={actualValue}
+                value={weekActualSec}
                 max={maxVal}
                 size={96}
                 stroke={8}
                 color={color}
-                label={`${labelValue}${labelUnit}`}
-                sublabel={`/ ${d.unit === "time_s" ? Math.round(d.race_target_value / 60) : d.race_target_value}${labelUnit}`}
+                label={`${actualMin}m`}
+                sublabel={weekPlannedSec > 0 ? `/ ${plannedMin}m` : "no plan"}
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
@@ -197,7 +219,11 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
                   />
                 </div>
                 <p className="text-xs text-text-mute mt-2 font-mono">
-                  {discActs.length > 0 ? `${Math.round(pct)}% of race target` : "No activity today"}
+                  {weekPlannedSec > 0
+                    ? `${Math.round(pct)}% of weekly plan`
+                    : weekActualSec > 0
+                    ? `${actualMin}m logged · no plan`
+                    : "Rest week"}
                 </p>
               </div>
             </div>
@@ -380,6 +406,17 @@ export function Today({ onViewWorkout }: { onViewWorkout: (sessionId: number) =>
                       {act.rpe ? ` · RPE ${act.rpe}` : ""}
                       {act.source !== "manual" && ` · ${act.source}`}
                     </p>
+                    {act.exercises && (() => {
+                      try {
+                        const exs: Array<{ name: string; sets: number | null; reps: number | null; weight_kg: number | null }> = JSON.parse(act.exercises);
+                        if (!exs.length) return null;
+                        return (
+                          <p className="text-[10px] text-text-mute font-mono mt-0.5">
+                            {exs.map((e) => [e.name, e.sets && e.reps ? `${e.sets}×${e.reps}` : null, e.weight_kg ? `${e.weight_kg}kg` : null].filter(Boolean).join(" ")).join(" · ")}
+                          </p>
+                        );
+                      } catch { return null; }
+                    })()}
                   </div>
                   {linkedSession ? (
                     <button

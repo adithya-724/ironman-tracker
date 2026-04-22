@@ -269,6 +269,7 @@ export interface Activity {
   tss: number | null;
   rpe: number | null;
   notes: string | null;
+  exercises: string | null;
 }
 
 export interface ActivityCreate {
@@ -282,6 +283,7 @@ export interface ActivityCreate {
   max_hr?: number | null;
   rpe?: number | null;
   notes?: string | null;
+  exercises?: string | null;
 }
 
 export interface HabitLog {

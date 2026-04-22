@@ -27,5 +27,6 @@ class Activity(SQLModel, table=True):
     splits: Optional[str] = None  # JSON string
     rpe: Optional[int] = None
     notes: Optional[str] = None
+    exercises: Optional[str] = None  # JSON string: [{name, sets, reps, weight_kg}]
 
     discipline: Optional["Discipline"] = Relationship(back_populates="activities")
