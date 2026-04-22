@@ -109,7 +109,7 @@ Disciplines:
 Generate the plan as JSON."""
 
 
-def _call_anthropic(api_key: str, model: str, system: str, messages: list[dict[str, str]]) -> str:
+def _call_anthropic(api_key: str, model: str, system: str, messages: list[dict[str, str]], max_tokens: int = 4096) -> str:
     anthropic_messages = [m for m in messages if m["role"] != "system"]
     resp = httpx.post(
         BASE_URLS["anthropic"],
@@ -120,7 +120,7 @@ def _call_anthropic(api_key: str, model: str, system: str, messages: list[dict[s
         },
         json={
             "model": model,
-            "max_tokens": 4096,
+            "max_tokens": max_tokens,
             "system": system,
             "messages": anthropic_messages,
         },
@@ -140,7 +140,7 @@ class LLMProviderError(Exception):
         super().__init__(f"LLM provider error {status_code}: {detail}")
 
 
-def _call_openai_compatible(url: str, api_key: str, model: str, system: str, messages: list[dict[str, str]]) -> str:
+def _call_openai_compatible(url: str, api_key: str, model: str, system: str, messages: list[dict[str, str]], max_tokens: int = 4096) -> str:
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",
@@ -159,7 +159,7 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, mes
             "model": model,
             "messages": full_messages,
             "temperature": 0.4,
-            "max_tokens": 4096,
+            "max_tokens": max_tokens,
         },
         timeout=120,
     )
@@ -183,17 +183,18 @@ def call_llm(
     system: str,
     messages: list[dict[str, str]],
     base_url: str | None = None,
+    max_tokens: int = 4096,
 ) -> str:
     """Generic LLM call for chat or plan generation."""
     if provider == "anthropic":
-        return _call_anthropic(api_key, model, system, messages)
+        return _call_anthropic(api_key, model, system, messages, max_tokens=max_tokens)
     elif provider == "custom":
         if not base_url:
             raise ValueError("base_url is required when provider='custom'")
-        return _call_openai_compatible(base_url, api_key, model, system, messages)
+        return _call_openai_compatible(base_url, api_key, model, system, messages, max_tokens=max_tokens)
     else:
         url = BASE_URLS.get(provider, BASE_URLS["openai"])
-        return _call_openai_compatible(url, api_key, model, system, messages)
+        return _call_openai_compatible(url, api_key, model, system, messages, max_tokens=max_tokens)
 
 
 def generate_plan_with_llm(
@@ -219,6 +220,7 @@ def generate_plan_with_llm(
         system=PLAN_SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_prompt}],
         base_url=base_url,
+        max_tokens=8192,
     )
 
     text = raw.strip()
