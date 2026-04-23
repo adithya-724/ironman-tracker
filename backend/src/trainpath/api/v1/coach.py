@@ -54,7 +54,7 @@ def coach_chat(
 
     system = build_system_prompt(session, data.event_id)
     history = load_history(session, data.event_id)
-    messages = history + [{"role": "user", "content": data.message}]
+    messages = [*history, {"role": "user", "content": data.message}]
 
     model = cfg.llm_coach_model or DEFAULT_MODELS["coach"].get(cfg.llm_provider, "gpt-4.1-mini")
 
@@ -72,7 +72,7 @@ def coach_chat(
         raise HTTPException(
             status_code=502,
             detail=f"LLM provider error: {exc.detail}",
-        )
+        ) from exc
 
     # Persist both turns
     session.add(CoachMessage(event_id=data.event_id, role="user", content=data.message))

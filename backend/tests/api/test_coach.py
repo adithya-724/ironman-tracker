@@ -24,9 +24,11 @@ def test_get_messages_empty(client: TestClient) -> None:
 
 
 def test_chat_returns_reply(client: TestClient) -> None:
-    with patch("trainpath.api.v1.coach.call_llm", return_value="Great question!") as mock_llm:
-        with patch("trainpath.api.v1.coach._try_update_memory"):
-            response = client.post(
+    with (
+        patch("trainpath.api.v1.coach.call_llm", return_value="Great question!") as mock_llm,
+        patch("trainpath.api.v1.coach._try_update_memory"),
+    ):
+        response = client.post(
                 "/api/v1/coach/chat",
                 json={"event_id": 999998, "message": "How is my training?"},
             )
@@ -37,9 +39,11 @@ def test_chat_returns_reply(client: TestClient) -> None:
 
 def test_chat_persists_messages(client: TestClient) -> None:
     event_id = 4242
-    with patch("trainpath.api.v1.coach.call_llm", return_value="Keep it up!"):
-        with patch("trainpath.api.v1.coach._try_update_memory"):
-            client.post(
+    with (
+        patch("trainpath.api.v1.coach.call_llm", return_value="Keep it up!"),
+        patch("trainpath.api.v1.coach._try_update_memory"),
+    ):
+        client.post(
                 "/api/v1/coach/chat",
                 json={"event_id": event_id, "message": "Am I on track?"},
             )
