@@ -1,13 +1,11 @@
 """Tests that verify plan generation_source is set correctly."""
 
-from datetime import date, timedelta
 from unittest.mock import patch
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from trainpath.models import Discipline, DisciplineUnit, Event, EventType, GenerationSource, Plan
+from trainpath.models import Discipline, Event, GenerationSource
 from trainpath.services.llm_client import LLMProviderError
 from trainpath.services.plan_generator import generate_plan
 

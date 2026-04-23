@@ -2,12 +2,11 @@
 
 from fastapi import FastAPI
 
+# Import models so SQLModel.metadata is populated at runtime
+import trainpath.models  # noqa: F401
 from trainpath import __version__
 from trainpath.api.v1.router import router as v1_router
 from trainpath.core.cors import configure_cors
-
-# Import models so SQLModel.metadata is populated at runtime
-import trainpath.models  # noqa: F401
 
 
 def create_app() -> FastAPI:

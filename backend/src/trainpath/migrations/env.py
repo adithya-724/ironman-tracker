@@ -10,10 +10,9 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
-from trainpath.config import get_settings
-
 # Import all models so SQLModel.metadata knows about them
 import trainpath.models  # noqa: F401
+from trainpath.config import get_settings
 
 config = context.config
 

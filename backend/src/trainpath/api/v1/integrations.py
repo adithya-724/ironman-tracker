@@ -1,10 +1,9 @@
 """Strava integration endpoints."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-
 from sqlmodel import Session, select
 
 from trainpath.config import get_settings
@@ -23,7 +22,7 @@ def strava_connect() -> RedirectResponse:
     settings = get_settings()
     if not settings.strava_client_id:
         raise HTTPException(status_code=400, detail="Strava client_id not configured")
-    redirect_uri = f"http://localhost:8000/api/v1/integrations/strava/callback"
+    redirect_uri = "http://localhost:8000/api/v1/integrations/strava/callback"
     params = {
         "client_id": settings.strava_client_id,
         "redirect_uri": redirect_uri,
@@ -84,7 +83,7 @@ def strava_callback(
         existing.refresh_token = token.refresh_token
         existing.expires_at = token.expires_at
         existing.scope = token.scope
-        existing.updated_at = datetime.now(timezone.utc)
+        existing.updated_at = datetime.now(UTC)
         session.add(existing)
     else:
         session.add(token)
@@ -101,7 +100,7 @@ def strava_sync(session: Session = Depends(get_session)) -> dict:
         raise HTTPException(status_code=400, detail="No Strava connection found")
 
     # Refresh token if expired
-    if datetime.now(timezone.utc).timestamp() > token.expires_at:
+    if datetime.now(UTC).timestamp() > token.expires_at:
         import httpx
 
         resp = httpx.post(
@@ -119,7 +118,7 @@ def strava_sync(session: Session = Depends(get_session)) -> dict:
         token.access_token = data["access_token"]
         token.refresh_token = data["refresh_token"]
         token.expires_at = data["expires_at"]
-        token.updated_at = datetime.now(timezone.utc)
+        token.updated_at = datetime.now(UTC)
         session.add(token)
         session.commit()
 

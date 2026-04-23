@@ -17,7 +17,6 @@ from trainpath.models import (
     Week,
 )
 
-
 _SESSION_DESCRIPTIONS: dict[str, str] = {
     "z2_run": (
         "Easy run at Zone 2 intensity — conversational pace throughout. "

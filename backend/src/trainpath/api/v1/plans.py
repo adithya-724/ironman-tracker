@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 
 from trainpath.config import get_settings
 from trainpath.db import get_session
-from trainpath.models import Plan, Week, PlannedSession
+from trainpath.models import Plan, PlannedSession, Week
 from trainpath.services.llm_client import DEFAULT_MODELS, generate_plan_with_llm
 from trainpath.services.llm_plan_parser import create_plan_from_llm_json
 from trainpath.services.plan_generator import generate_plan
@@ -21,7 +21,7 @@ class PlanGenerateRequest(BaseModel):
 
 @router.get("/plans/active")
 def get_active_plan(session: Session = Depends(get_session)) -> Plan | None:
-    stmt = select(Plan).where(Plan.is_active == True).order_by(Plan.generated_at.desc()).limit(1)
+    stmt = select(Plan).where(Plan.is_active).order_by(Plan.generated_at.desc()).limit(1)
     return session.exec(stmt).first()
 
 
@@ -30,7 +30,7 @@ def generate_plan_endpoint(
     data: PlanGenerateRequest,
     session: Session = Depends(get_session),
 ) -> Plan:
-    from trainpath.models import Event, Discipline
+    from trainpath.models import Discipline, Event
 
     event = session.get(Event, data.event_id)
     if not event:
