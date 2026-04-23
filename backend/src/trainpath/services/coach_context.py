@@ -149,4 +149,4 @@ def load_history(session: Session, event_id: int) -> list[dict[str, str]]:
         .limit(_MAX_HISTORY_TURNS)
     ).all()
     # Reverse to chronological order
-    return [{"role": m.role, "content": m.content} for m in reversed(messages)]
+    return [{"role": "assistant" if m.role == "coach" else m.role, "content": m.content} for m in reversed(messages)]
